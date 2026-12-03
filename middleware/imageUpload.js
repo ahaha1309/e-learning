@@ -78,9 +78,42 @@ function uploadImageBuffer(file, folder) {
   });
 }
 
+/*
+ * Xóa một ảnh cũ trên Cloudinary dựa vào secure_url đã lưu trong MongoDB.
+ * Chỉ xóa ảnh thuộc đúng tài khoản Cloudinary của hệ thống
+ * (bỏ qua ảnh đại diện Google/Facebook hoặc link ngoài). Lỗi chỉ ghi log.
+ */
+async function destroyCloudinaryImage(imageUrl) {
+  if (!imageUrl || typeof imageUrl !== 'string') return false;
+
+  let parsed;
+  try {
+    parsed = new URL(imageUrl);
+  } catch (error) {
+    return false;
+  }
+
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  if (parsed.hostname !== 'res.cloudinary.com' || !cloudName) return false;
+
+  // /<cloud>/image/upload/[transformations/]v<version>/<public_id>.<ext>
+  const match = parsed.pathname.match(/^\/([^/]+)\/image\/upload\/(?:.+?\/)?v\d+\/(.+)\.[a-z0-9]+$/i);
+  if (!match || match[1] !== cloudName) return false;
+
+  const publicId = decodeURIComponent(match[2]);
+  try {
+    await cloudinary.uploader.destroy(publicId, { resource_type: 'image', invalidate: true });
+    return true;
+  } catch (error) {
+    console.error(`[imageUpload] Không xóa được ảnh Cloudinary ${publicId}:`, error.message);
+    return false;
+  }
+}
+
 module.exports = {
   buildImageUpload,
   uploadImageBuffer,
+  destroyCloudinaryImage,
   ALLOWED_IMAGE_MIME,
   MAX_IMAGE_SIZE,
 };

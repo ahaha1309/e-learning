@@ -109,7 +109,7 @@ block content
           .space-y-4
             label.group.flex.items-center.gap-4.p-4.rounded-xl.border.cursor-pointer.transition-all.duration-150(class='border-border/60 hover_border-primary hover_bg-primary/5')
               .relative.flex-shrink-0
-                input#isPublished.peer.sr-only(type='checkbox', name='isPublished', value='true', checked=(formData.isPublished || 'true') !== 'false')
+                input#isPublished.peer.sr-only(type='checkbox', name='isPublished', value='true', checked=formData.isPublished !== false && formData.isPublished !== 'false')
                 .w-5.h-5.rounded-md.border-2.transition-all(class='border-muted-foreground peer-checked_border-primary peer-checked_bg-primary')
                 i.ph-bold.ph-check.absolute.inset-0.flex.items-center.justify-center.text-white.text-xs.opacity-0.scale-50.transition-all(class='peer-checked_opacity-100 peer-checked_scale-100', aria-hidden='true')
               div

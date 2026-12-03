@@ -14,10 +14,8 @@ const analyticsCache = new NodeCache({ stdTTL: 300 });
 async function renderClassroomAnalytics(req, res, next) {
   try {
     const cacheKey = `classroom_analytics_${req.params.classroomId}`;
-    const cachedData = analyticsCache.get(cacheKey);
-    if (cachedData) {
-      return res.render('teacher/analytics/index', cachedData);
-    }
+    // Xóa cache cũ để luôn lấy data mới nhất
+    analyticsCache.del(cacheKey);
 
     const classroom = await Classroom.findOne({ _id: req.params.classroomId, teacher: req.user.id });
     if (!classroom) return res.status(404).render('errors/404', { title: 'Classroom not found', path: req.originalUrl });
@@ -68,36 +66,59 @@ async function renderClassroomAnalytics(req, res, next) {
       submissionRate = totalPossible > 0 ? (actualSubmissions / totalPossible) * 100 : null;
     }
 
-    // 5. Grade Distribution of Latest Exam
-    const latestExam = await Exam.findOne({ classroom: classroom._id }).sort({ createdAt: -1 }).lean();
+    // 5. Grade Distribution — gộp toàn bộ ExamSubmission + Submission đã chấm trong lớp
     let distribution = {
       labels: ['0-20%', '21-40%', '41-60%', '61-80%', '81-100%'],
       data: [0, 0, 0, 0, 0],
     };
-    let examTitle = 'No exams available';
+    let examTitle = 'Tất cả bài nộp';
+    // Không còn chỉ lấy 1 kỳ thi mới nhất nữa
+    const latestExam = null;
 
-    if (latestExam) {
-      examTitle = latestExam.title;
-      const submissions = await ExamSubmission.find({ exam: latestExam._id, gradingStatus: { $in: ['auto_graded', 'fully_graded'] } }).lean();
+    // Lấy tất cả ExamSubmission đã chấm trong lớp (kèm totalPoints của exam)
+    const allExamSubs = await ExamSubmission.find({
+      classroom: classroom._id,
+      gradingStatus: { $in: ['auto_graded', 'fully_graded'] },
+      score: { $ne: null },
+    }).populate('exam', 'totalPoints').lean();
 
-      submissions.forEach(sub => {
-        const percentage = (sub.score / (latestExam.totalPoints || 1)) * 100;
-        if (percentage <= 20) distribution.data[0]++;
-        else if (percentage <= 40) distribution.data[1]++;
-        else if (percentage <= 60) distribution.data[2]++;
-        else if (percentage <= 80) distribution.data[3]++;
-        else distribution.data[4]++;
-      });
-      
-      distribution.hasData = submissions.length > 0;
-    }
+    allExamSubs.forEach(sub => {
+      const maxPts = sub.exam?.totalPoints || 1;
+      const pct = Math.min(100, (sub.score / maxPts) * 100);
+      if (pct <= 20) distribution.data[0]++;
+      else if (pct <= 40) distribution.data[1]++;
+      else if (pct <= 60) distribution.data[2]++;
+      else if (pct <= 80) distribution.data[3]++;
+      else distribution.data[4]++;
+    });
 
-    // 6. Top and At-Risk Students (excluding FINAL exams)
+    // Lấy tất cả Submission (bài tập) đã chấm trong lớp
+    const allAssignSubs = await Submission.find({
+      classroom: classroom._id,
+      status: 'graded',
+      score: { $ne: null },
+    }).populate('assignment', 'totalPoints').lean();
+
+    allAssignSubs.forEach(sub => {
+      const maxPts = sub.assignment?.totalPoints || 10;
+      const pct = Math.min(100, (sub.score / maxPts) * 100);
+      if (pct <= 20) distribution.data[0]++;
+      else if (pct <= 40) distribution.data[1]++;
+      else if (pct <= 60) distribution.data[2]++;
+      else if (pct <= 80) distribution.data[3]++;
+      else distribution.data[4]++;
+    });
+
+    distribution.hasData = (allExamSubs.length + allAssignSubs.length) > 0;
+
+    // 6. Top and At-Risk Students
+    // Gộp cả ExamSubmission (bài thi, trừ FINAL) + Submission (bài tập đã chấm)
     const examsInClass = await Exam.find({ classroom: classroom._id, examCategory: { $ne: 'FINAL' } }).select('_id totalPoints').lean();
     const examIds = examsInClass.map(e => e._id);
 
-    const studentStats = await ExamSubmission.aggregate([
-      { $match: { exam: { $in: examIds }, gradingStatus: { $in: ['auto_graded', 'fully_graded'] } } },
+    // --- ExamSubmission aggregate ---
+    const examStats = await ExamSubmission.aggregate([
+      { $match: { exam: { $in: examIds }, gradingStatus: { $in: ['auto_graded', 'fully_graded'] }, score: { $ne: null } } },
       {
         $lookup: {
           from: 'exams',
@@ -112,24 +133,56 @@ async function renderClassroomAnalytics(req, res, next) {
           _id: '$student',
           totalScore: { $sum: '$score' },
           totalMaxScore: { $sum: '$examData.totalPoints' },
-          examsTaken: { $sum: 1 },
+          count: { $sum: 1 },
         },
       },
-      {
-        $project: {
-          studentId: '$_id',
-          averagePercentage: {
-            $cond: [
-              { $gt: ['$totalMaxScore', 0] },
-              { $multiply: [{ $divide: ['$totalScore', '$totalMaxScore'] }, 100] },
-              0,
-            ],
-          },
-          examsTaken: 1,
-        },
-      },
-      { $sort: { averagePercentage: -1 } },
     ]);
+
+    // --- Submission (bài tập) aggregate ---
+    const assignmentIds = await Assignment.find({ classroom: classroom._id }).distinct('_id');
+    const assignStats = await Submission.aggregate([
+      { $match: { assignment: { $in: assignmentIds }, status: 'graded', score: { $ne: null } } },
+      {
+        $lookup: {
+          from: 'assignments',
+          localField: 'assignment',
+          foreignField: '_id',
+          as: 'assignData',
+        },
+      },
+      { $unwind: '$assignData' },
+      {
+        $group: {
+          _id: '$student',
+          totalScore: { $sum: '$score' },
+          totalMaxScore: { $sum: '$assignData.totalPoints' },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+
+    // --- Gộp 2 nguồn theo studentId ---
+    const statMap = {};
+    examStats.forEach(e => {
+      const key = e._id.toString();
+      statMap[key] = { studentId: e._id, totalScore: e.totalScore, totalMaxScore: e.totalMaxScore, count: e.count };
+    });
+    assignStats.forEach(a => {
+      const key = a._id.toString();
+      if (statMap[key]) {
+        statMap[key].totalScore += a.totalScore;
+        statMap[key].totalMaxScore += a.totalMaxScore;
+        statMap[key].count += a.count;
+      } else {
+        statMap[key] = { studentId: a._id, totalScore: a.totalScore, totalMaxScore: a.totalMaxScore, count: a.count };
+      }
+    });
+
+    const studentStats = Object.values(statMap).map(s => ({
+      studentId: s.studentId,
+      averagePercentage: s.totalMaxScore > 0 ? (s.totalScore / s.totalMaxScore) * 100 : 0,
+      examsTaken: s.count,
+    })).sort((a, b) => b.averagePercentage - a.averagePercentage);
 
     await mongoose.model('User').populate(studentStats, { path: 'studentId', select: 'name email avatar' });
 

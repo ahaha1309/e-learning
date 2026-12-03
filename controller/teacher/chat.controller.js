@@ -8,7 +8,7 @@ async function renderChatRoom(req, res, next) {
 
     // Load last 50 messages
     const messages = await ChatMessage.find({ classroom: classroom.id })
-      .populate('sender', 'name avatar')
+      .populate('sender', 'name avatarUrl')
       .sort({ createdAt: -1 })
       .limit(50);
       

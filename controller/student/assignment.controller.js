@@ -9,8 +9,8 @@ const Submission = require('../../models/Submission');
 async function renderAllStudentAssignments(req, res, next) {
   try {
     const memberships = await ClassroomMember.find({ student: req.user.id, status: 'approved' })
-      .populate('classroom', 'name code').lean();
-    const valid = memberships.filter(m => m.classroom);
+      .populate('classroom', 'name code isArchived').lean();
+    const valid = memberships.filter(m => m.classroom && !m.classroom.isArchived);
     const classroomIds = valid.map(m => m.classroom._id);
 
     let upcoming = [];

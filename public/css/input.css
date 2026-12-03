@@ -316,6 +316,32 @@
     color: hsl(var(--muted-foreground));
     border-bottom: 1px solid hsl(var(--border));
   }
+  /* Tiêu đề cột có .text-center phải căn giữa giống ô dữ liệu */
+  .table-wrap th.text-center { text-align: center; }
+  .table-wrap th.text-right { text-align: right; }
+  .table-wrap th.col-actions,
+  .table-wrap td.col-actions,
+  th.col-actions,
+  td.col-actions {
+    text-align: center !important;
+    vertical-align: middle !important;
+  }
+  .table-wrap td.col-actions > .actions-cell,
+  .table-wrap td.col-actions > .flex,
+  td.col-actions > .actions-cell,
+  td.col-actions > .flex {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 auto !important;
+    gap: 0.375rem !important;
+  }
+  .table-wrap td.col-actions form,
+  td.col-actions form {
+    display: inline-flex !important;
+    margin: 0 !important;
+    vertical-align: middle !important;
+  }
   .table-wrap td {
     padding: 0.75rem 1rem;
     border-top: 1px solid hsl(var(--border));
@@ -443,6 +469,7 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
+  .alert[hidden] { display: none; }
   .alert-primary { background: hsl(var(--primary) / 0.08); border: 1px solid hsl(var(--primary) / 0.15); color: hsl(var(--primary)); }
   .alert-success { background: hsl(var(--success) / 0.08); border: 1px solid hsl(var(--success) / 0.15); color: hsl(var(--success)); }
   .alert-warning { background: hsl(var(--warning) / 0.08); border: 1px solid hsl(var(--warning) / 0.15); color: hsl(var(--warning)); }
@@ -2848,6 +2875,10 @@
   background: hsl(var(--muted) / 0.95);
   backdrop-filter: saturate(180%) blur(8px);
   -webkit-backdrop-filter: saturate(180%) blur(8px);
+}
+.table-wrap th.col-actions,
+th.col-actions {
+  text-align: center !important;
 }
 .table-wrap tbody tr:hover { background: hsl(var(--primary) / 0.04); }
 

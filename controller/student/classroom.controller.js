@@ -17,7 +17,7 @@ async function renderStudentClassrooms(req, res, next) {
       // (no cascade in ClassroomMember). index.pug reads membership.classroom.id /
       // .name / .code unconditionally, so one orphan membership 500s the whole
       // list page for that student. Drop orphans here instead of crashing.
-      .filter((membership) => membership.classroom);
+      .filter((membership) => membership.classroom && !membership.classroom.isArchived);
     const pendingMemberships = memberships.filter((membership) => membership.status === 'pending');
     const approvedMemberships = memberships.filter((membership) => membership.status === 'approved');
     const visibleMemberships = approvedMemberships.filter((m) => !m.isHidden);
@@ -41,7 +41,7 @@ async function joinClassroomHandler(req, res, next) {
     const validationMessage = formatValidationErrors(req);
     if (validationMessage) {
       const memberships = (await ClassroomMember.find({ student: req.user.id }).populate('classroom').sort({ requestedAt: -1 }))
-        .filter((membership) => membership.classroom);
+        .filter((membership) => membership.classroom && !membership.classroom.isArchived);
       const pendingMemberships = memberships.filter((membership) => membership.status === 'pending');
       const approvedMemberships = memberships.filter((membership) => membership.status === 'approved');
 
@@ -62,6 +62,14 @@ async function joinClassroomHandler(req, res, next) {
     }
 
     const existingMember = await ClassroomMember.findOne({ classroom: classroom.id, student: req.user.id });
+    if (existingMember && existingMember.status === 'left') {
+      // Sinh viên đã rời lớp trước đó: tham gia lại, giữ nguyên tiến độ học tập cũ
+      existingMember.status = classroom.approvalRequired ? 'pending' : 'approved';
+      existingMember.approvedAt = classroom.approvalRequired ? null : new Date();
+      existingMember.leftAt = null;
+      await existingMember.save();
+      return res.redirect('/student/classrooms?feedback=' + encodeURIComponent(classroom.approvalRequired ? 'Đã gửi yêu cầu tham gia lại lớp học.' : 'Đã tham gia lại lớp học.'));
+    }
     if (existingMember) {
       return res.redirect('/student/classrooms?feedback=' + encodeURIComponent('Bạn đã gửi yêu cầu tham gia hoặc đã ở trong lớp học này rồi.'));
     }
@@ -87,6 +95,12 @@ async function renderStudentClassroomDetail(req, res, next) {
   try {
     const member = await ClassroomMember.findOne({ classroom: req.params.classroomId, student: req.user.id }).populate('classroom');
 
+    if (member && member.status === 'pending') {
+      return res.redirect('/student/classrooms?feedback=' + encodeURIComponent('Yêu cầu tham gia lớp đang chờ giảng viên duyệt.'));
+    }
+    if (member && member.status !== 'approved') {
+      return res.status(404).render('errors/404', { title: 'Classroom not found', path: req.originalUrl });
+    }
     if (!member) {
       return res.status(404).render('errors/404', {
         title: 'Classroom not found',
@@ -217,7 +231,31 @@ async function toggleVisibilityHandler(req, res, next) {
   }
 }
 
+/**
+ * Sinh viên tự rời lớp. Không xóa dữ liệu: bản ghi thành viên chuyển sang
+ * trạng thái "left", toàn bộ tiến độ học tập, bài nộp và điểm vẫn được lưu
+ * để giảng viên tra cứu và để khôi phục khi sinh viên tham gia lại.
+ */
+async function leaveClassroomHandler(req, res, next) {
+  try {
+    const member = await ClassroomMember.findOne({
+      classroom: req.params.classroomId,
+      student: req.user.id,
+      status: { $in: ['approved', 'pending'] },
+    });
+    if (!member) {
+      return res.redirect('/student/classrooms?feedback=' + encodeURIComponent('Bạn không ở trong lớp học này.'));
+    }
+    member.status = 'left';
+    member.leftAt = new Date();
+    await member.save();
+    return res.redirect('/student/classrooms?feedback=' + encodeURIComponent('Đã rời lớp học. Tiến độ học tập của bạn vẫn được lưu lại.'));
+  } catch (error) {
+    return next(error);
+  }
+}
 module.exports = {
+  leaveClassroomHandler,
   renderStudentClassrooms,
   joinClassroomHandler,
   renderStudentClassroomDetail,

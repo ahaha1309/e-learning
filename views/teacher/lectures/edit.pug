@@ -68,8 +68,8 @@ block content
               option(value='text', selected=(formData.resourceType || 'text') === 'text') Không có (Chỉ Văn bản)
               option(value='video', selected=formData.resourceType === 'video') Video (MP4)
               option(value='pdf', selected=formData.resourceType === 'pdf') Tài liệu PDF
+              option(value='image', selected=formData.resourceType === 'image') Hình ảnh
               option(value='document', selected=formData.resourceType === 'document') Tài liệu Khác
-              option(value='link', selected=formData.resourceType === 'link') Liên kết Ngoài
 
           .space-y-2
             label.text-sm.font-bold.uppercase.tracking-widest.text-muted-foreground(for='assetFile') Tải lên Tệp Tài sản (Thay thế)
@@ -78,10 +78,6 @@ block content
             if formData.resourceUrl
               p.text-xs.text-muted-foreground Đang có: #{formData.resourceUrl}
             p.text-xs.text-muted-foreground Tải lên một tệp mới sẽ ghi đè tệp hiện tại. Tối đa 200MB.
-
-          .space-y-2
-            label.text-sm.font-bold.uppercase.tracking-widest.text-muted-foreground(for='resourceUrl') Hoặc URL Tài sản Ngoài
-            input#resourceUrl.w-full.h-14.px-5.rounded-xl.bg-background.border.font-medium(class='border-border/60 focus_ring-2 focus_ring-primary focus_border-transparent', type='url', name='resourceUrl', value=formData.resourceUrl || '', placeholder='https://...')
 
         .glass-panel.p-8.space-y-8(class='rounded-[2rem] border-border/60')
           .flex.items-center.gap-3.pb-4.border-b(class='border-border/60')

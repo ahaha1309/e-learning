@@ -30,16 +30,16 @@ function configurePassport(passport) {
         const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash +refreshTokenHash');
 
         if (!user || user.provider !== 'local') {
-          return done(null, false, { message: 'Invalid email or password.' });
+          return done(null, false, { message: 'Email hoặc mật khẩu không chính xác.' });
         }
 
         const passwordMatches = await user.comparePassword(password);
         if (!passwordMatches) {
-          return done(null, false, { message: 'Invalid email or password.' });
+          return done(null, false, { message: 'Email hoặc mật khẩu không chính xác.' });
         }
 
         if (user.status === 'rejected') {
-          return done(null, false, { message: 'This account has been rejected.' });
+          return done(null, false, { message: 'Tài khoản của bạn đã bị từ chối.' });
         }
 
         return done(null, user);

@@ -1,6 +1,5 @@
 const ClassroomMember = require('../../models/ClassroomMember');
 const Lecture = require('../../models/Lecture');
-const ChatMessage = require('../../models/ChatMessage');
 const { markComplete, CONTENT_TYPES } = require('../../helper/progress');
 const { buildPreviewModel } = require('../../helper/lecturePreview');
 const { checkItemAccess } = require('../../services/completion.service');
@@ -21,8 +20,8 @@ function groupLecturesByChapter(lectures) {
 async function renderAllStudentLectures(req, res, next) {
   try {
     const memberships = await ClassroomMember.find({ student: req.user.id, status: 'approved' })
-      .populate('classroom', 'name code').lean();
-    const valid = memberships.filter(m => m.classroom);
+      .populate('classroom', 'name code isArchived').lean();
+    const valid = memberships.filter(m => m.classroom && !m.classroom.isArchived);
     const classroomIds = valid.map(m => m.classroom._id);
 
     let groups = [];
@@ -106,18 +105,11 @@ async function renderStudentLectureDetail(req, res, next) {
       });
     }
 
-    // Load last 50 chat messages for the split-pane hub
-    const messages = await ChatMessage.find({ classroom: membership.classroom.id })
-      .populate('sender', 'name avatarUrl')
-      .sort({ createdAt: -1 })
-      .limit(50);
-    messages.reverse();
 
     return res.render('student/lectures/show', {
       title: lecture.title,
       membership,
       lecture,
-      messages,
       preview: buildPreviewModel(lecture),
     });
   } catch (error) {
@@ -184,6 +176,22 @@ async function markLectureComplete(req, res, next) {
     if (!lecture) {
       return res.status(404).render('errors/404', {
         title: 'Lecture not found',
+        path: req.originalUrl,
+      });
+    }
+
+    // Cùng cổng tiên quyết với trang xem bài giảng: không cho đánh dấu hoàn thành
+    // bài đang bị khóa bằng cách gửi POST trực tiếp tới .../complete.
+    const access = await checkItemAccess({
+      classroom: { _id: membership.classroom._id || membership.classroom },
+      studentId: req.user.id,
+      itemType: CONTENT_TYPES.LESSON,
+      itemId: lecture._id,
+    });
+    if (!access.allowed) {
+      return res.status(403).render('errors/403', {
+        title: 'Content locked',
+        message: 'Complete the previous item in this module before continuing.',
         path: req.originalUrl,
       });
     }

@@ -29,7 +29,7 @@ block admin-content
                 th.px-8.py-5.font-bold Tên Danh mục
                 th.px-8.py-5.font-bold Đường dẫn (Slug)
                 th.px-8.py-5.font-bold Mô tả
-                th.px-8.py-5.font-bold.text-center Hành động
+                th.px-8.py-5.font-bold.col-actions Thao tác
             tbody(class='divide-y divide-border/60')
               each category in categories
                 tr.transition-colors(class='hover_bg-muted/10')
@@ -40,8 +40,8 @@ block admin-content
                       span.font-bold.text-base= category.name
                   td.px-8.py-6.font-mono.text-sm.text-muted-foreground= category.slug
                   td.px-8.py-6.text-sm.text-muted-foreground= category.description || '--'
-                  td.px-8.py-6
-                    .flex.items-center.justify-end.gap-2
+                  td.px-8.py-6.col-actions
+                    .actions-cell
                       a.w-10.h-10.rounded-full.flex.items-center.justify-center.text-muted-foreground.transition-colors(class='hover_text-primary hover_bg-primary/10', href='/admin/categories/' + category.id + '/edit', title='Sửa')
                         i.ph-bold.ph-pencil-simple.text-sm
                       form(method='POST', action='/admin/categories/' + category.id + '/delete', onsubmit="return confirm('Bạn có chắc chắn muốn xóa danh mục này?');")

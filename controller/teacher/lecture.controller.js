@@ -1,9 +1,9 @@
 const { validationResult } = require('express-validator');
 const Classroom = require('../../models/Classroom');
 const Lecture = require('../../models/Lecture');
-const ChatMessage = require('../../models/ChatMessage');
 const { buildPreviewModel } = require('../../helper/lecturePreview');
 const { sanitizeRichHtml } = require('../../helper/sanitize');
+const { removeLocalUpload } = require('../../helper/fileCleanup');
 
 function formatValidationErrors(req) {
   const result = validationResult(req);
@@ -20,7 +20,7 @@ async function renderLectureIndex(req, res, next) {
       });
     }
 
-    const lectures = await Lecture.find({ classroom: classroom.id, teacher: req.user.id, isPublished: true }).sort({ chapterTitle: 1, orderIndex: 1, createdAt: 1 });
+    const lectures = await Lecture.find({ classroom: classroom.id, teacher: req.user.id }).sort({ chapterTitle: 1, orderIndex: 1, createdAt: 1 });
 
     return res.render('teacher/lectures/index', {
       title: `${classroom.name} lectures`,
@@ -54,6 +54,14 @@ async function renderCreateLecture(req, res, next) {
   }
 }
 
+// Xác định loại tài nguyên từ tệp tải lên
+function detectResourceType(file) {
+  if (file.mimetype.startsWith('video')) return 'video';
+  if (file.mimetype.startsWith('image')) return 'image';
+  if (file.mimetype === 'application/pdf') return 'pdf';
+  return 'document';
+}
+
 async function createLectureHandler(req, res, next) {
   try {
     const classroom = await Classroom.findOne({ _id: req.params.classroomId, teacher: req.user.id });
@@ -64,7 +72,7 @@ async function createLectureHandler(req, res, next) {
       });
     }
 
-    const validationMessage = formatValidationErrors(req);
+    const validationMessage = req.fileValidationError || formatValidationErrors(req);
     if (validationMessage) {
       return res.status(422).render('teacher/lectures/new', {
         title: 'Create lecture',
@@ -74,9 +82,9 @@ async function createLectureHandler(req, res, next) {
       });
     }
 
-    const resourceUrl = req.file ? '/uploads/lectures/' + req.file.filename : (req.body.resourceUrl || '');
+    const resourceUrl = req.file ? '/uploads/lectures/' + req.file.filename : '';
     const resourceType = req.file
-      ? (req.file.mimetype.startsWith('video') ? 'video' : req.file.mimetype === 'application/pdf' ? 'pdf' : 'document')
+      ? detectResourceType(req.file)
       : (req.body.resourceType || 'text');
 
     const lecture = new Lecture({
@@ -89,7 +97,7 @@ async function createLectureHandler(req, res, next) {
       resourceUrl,
       resourceType,
       orderIndex: Number(req.body.orderIndex || 0),
-      isPublished: req.body.isPublished !== 'false',
+      isPublished: req.body.isPublished === 'true',
     });
 
     await lecture.save();
@@ -117,18 +125,11 @@ async function renderLectureDetail(req, res, next) {
       });
     }
 
-    // Load last 50 chat messages for the split-pane hub
-    const messages = await ChatMessage.find({ classroom: classroom.id })
-      .populate('sender', 'name avatarUrl')
-      .sort({ createdAt: -1 })
-      .limit(50);
-    messages.reverse();
 
     return res.render('teacher/lectures/show', {
       title: lecture.title,
       classroom,
       lecture,
-      messages,
       preview: buildPreviewModel(lecture),
     });
   } catch (error) {
@@ -201,7 +202,7 @@ async function updateLectureHandler(req, res, next) {
       return res.status(404).render('errors/404', { title: 'Lecture not found', path: req.originalUrl });
     }
 
-    const validationMessage = formatValidationErrors(req);
+    const validationMessage = req.fileValidationError || formatValidationErrors(req);
     if (validationMessage) {
       return res.status(422).render('teacher/lectures/edit', {
         title: `Edit: ${lecture.title}`,
@@ -212,12 +213,12 @@ async function updateLectureHandler(req, res, next) {
       });
     }
 
+    // Giữ lại URL tệp cũ để xóa khỏi ổ đĩa sau khi lưu thành công
+    const previousResourceUrl = lecture.resourceUrl;
+
     if (req.file) {
       lecture.resourceUrl = '/uploads/lectures/' + req.file.filename;
-      lecture.resourceType = req.file.mimetype.startsWith('video') ? 'video' : req.file.mimetype === 'application/pdf' ? 'pdf' : 'document';
-    } else if (req.body.resourceUrl && req.body.resourceUrl !== lecture.resourceUrl) {
-      lecture.resourceUrl = req.body.resourceUrl;
-      lecture.resourceType = req.body.resourceType || 'text';
+      lecture.resourceType = detectResourceType(req.file);
     } else if (req.body.resourceType && req.body.resourceType !== lecture.resourceType) {
       lecture.resourceType = req.body.resourceType;
     }
@@ -227,9 +228,19 @@ async function updateLectureHandler(req, res, next) {
     lecture.summary = sanitizeRichHtml(req.body.summary || '');
     lecture.content = sanitizeRichHtml(req.body.content || '');
     lecture.orderIndex = Number(req.body.orderIndex || 0);
-    lecture.isPublished = req.body.isPublished !== 'false';
+    lecture.isPublished = req.body.isPublished === 'true';
 
     await lecture.save();
+
+    // Tệp bài giảng cũ đã bị thay (bằng tệp mới hoặc bằng URL ngoài) -> xóa khỏi ổ đĩa,
+    // trừ khi vẫn còn bài giảng khác đang dùng chung đường dẫn đó.
+    if (previousResourceUrl && previousResourceUrl !== lecture.resourceUrl) {
+      const stillUsed = await Lecture.exists({ _id: { $ne: lecture._id }, resourceUrl: previousResourceUrl });
+      if (!stillUsed) {
+        await removeLocalUpload(previousResourceUrl, 'lectures');
+      }
+    }
+
     return res.redirect(`/teacher/classrooms/${classroom.id}/lectures/${lecture.id}?feedback=${encodeURIComponent('Lecture updated.')}`);
   } catch (error) {
     return next(error);

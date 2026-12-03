@@ -1,0 +1,97 @@
+extends ../../layouts/base
+
+block content
+  .page-narrow.max-w-5xl.space-y-10.pt-8.pb-32
+    header.flex.flex-col.gap-4
+      nav.text-xs.font-bold.text-muted-foreground.uppercase.tracking-widest.flex.items-center.gap-2(aria-label='Breadcrumbs')
+        a.hover_text-primary.transition-colors(href='/student/classrooms') Lớp học
+        span(class="text-muted-foreground/40") /
+        a.hover_text-primary.transition-colors(href='/student/classrooms/' + classroom._id)= classroom.name
+        span(class="text-muted-foreground/40") /
+        span.text-foreground Sổ điểm cá nhân
+
+      .flex.flex-col.md_flex-row.md_items-center.justify-between.gap-6
+        div
+          h1.font-extrabold.tracking-tighter(style='font-size:clamp(2rem,5vw,2.5rem);line-height:1.1;') Sổ điểm cá nhân
+          p.text-muted-foreground.mt-2(style='font-size:0.9375rem;') Tổng kết = 10% Chuyên cần (C) + 30% Giữa kỳ (B) + 60% Cuối kỳ (A). Điểm tổng kết chỉ có khi đủ cả ba đầu điểm.
+        a.btn-outline.h-10.px-4.rounded-xl.inline-flex.items-center.gap-2(href='/student/classrooms/' + classroom._id)
+          i.ph-bold.ph-arrow-left
+          | Quay lại Lớp học
+
+    //- Từng đầu điểm
+    section.grid.grid-cols-1.md_grid-cols-3.gap-6
+      each part in [{ label: 'Chuyên cần (C) – 10%', value: g.attendanceScore, note: 'Giảng viên nhập dựa trên điểm danh' }, { label: 'Giữa kỳ (B) – 30%', value: g.midtermScore, note: g.midtermScoreSource === 'MANUAL' ? 'Giảng viên nhập tay' : 'Trung bình các bài thi giữa kỳ' }, { label: 'Cuối kỳ (A) – 60%', value: g.finalScore, note: g.finalScoreSource === 'MANUAL' ? 'Giảng viên nhập tay' : 'Bài thi cuối kỳ' }]
+        .glass-panel.p-6.rounded-2xl.border.border-border
+          p.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground= part.label
+          if part.value != null
+            p.font-mono.text-4xl.font-bold.tracking-tighter.mt-3= part.value
+          else
+            p.font-mono.text-4xl.font-bold.tracking-tighter.mt-3.text-muted-foreground —
+          p.text-xs.text-muted-foreground.mt-2= part.note
+
+    //- Tổng kết
+    section.glass-panel.p-6.rounded-2xl.border.border-border
+      h2.text-lg.font-extrabold.tracking-tight.mb-4 Điểm tổng kết học phần
+      .grid.grid-cols-2.md_grid-cols-4.gap-6
+        div
+          p.text-xs.text-muted-foreground Thang 10
+          p.font-mono.text-2xl.font-bold= g.totalScore != null ? g.totalScore : '—'
+        div
+          p.text-xs.text-muted-foreground Điểm chữ
+          p.font-mono.text-2xl.font-bold= g.letterGrade || '—'
+        div
+          p.text-xs.text-muted-foreground Thang 4
+          p.font-mono.text-2xl.font-bold= g.grade4 != null ? g.grade4 : '—'
+        div
+          p.text-xs.text-muted-foreground Xếp loại
+          if g.classification === 'Đạt'
+            p.text-2xl.font-bold.text-success Đạt
+          else if g.classification
+            p.text-2xl.font-bold.text-destructive Không đạt
+          else
+            p.text-2xl.font-bold.text-muted-foreground —
+
+    //- Chi tiết bài thi giữa kỳ, cuối kỳ
+    section.glass-panel.p-6.rounded-2xl.border.border-border
+      h2.text-lg.font-extrabold.tracking-tight.mb-4 Chi tiết các bài thi tính điểm
+      if (g.midtermExams && g.midtermExams.length) || g.finalExam
+        table.w-full.text-sm
+          thead
+            tr.text-left.text-muted-foreground
+              th.py-2 Bài thi
+              th.py-2 Loại
+              th.py-2.text-right Điểm
+              th.py-2.text-right Quy về thang 10
+          tbody
+            each item in (g.midtermExams || [])
+              tr.border-t.border-border
+                td.py-2= item.exam.title
+                td.py-2 Giữa kỳ
+                td.py-2.text-right.font-mono= item.score != null ? item.score + ' / ' + item.maxScore : 'Chưa làm'
+                td.py-2.text-right.font-mono= item.scale10 != null ? (Math.round(item.scale10 * 100) / 100) : '—'
+            if g.finalExam
+              tr.border-t.border-border
+                td.py-2= g.finalExam.exam.title
+                td.py-2 Cuối kỳ
+                td.py-2.text-right.font-mono= g.finalExam.score != null ? g.finalExam.score + ' / ' + g.finalExam.maxScore : 'Chưa làm'
+                td.py-2.text-right.font-mono= g.finalExam.scale10 != null ? (Math.round(g.finalExam.scale10 * 100) / 100) : '—'
+      else
+        p.text-sm.text-muted-foreground Lớp chưa có bài thi giữa kỳ hoặc cuối kỳ được xuất bản.
+
+    //- Chuẩn đầu ra
+    section.glass-panel.p-6.rounded-2xl.border.border-border
+      .flex.items-center.justify-between.gap-4.mb-4
+        h2.text-lg.font-extrabold.tracking-tight Tình trạng chuẩn đầu ra (CLO)
+        a.text-sm.font-bold.text-primary(href='/student/classrooms/' + classroom._id + '/obe-report') Xem báo cáo OBE chi tiết
+      if clos.length
+        p.text-sm.text-muted-foreground.mb-3 Đã đạt #{clos.filter(c => c.isPassed).length}/#{clos.length} chuẩn đầu ra.
+        ul.divide-y.divide-border
+          each item in clos
+            if item.outcome
+              li.py-2.flex.items-center.justify-between.gap-4
+                span.text-sm
+                  span.font-bold= item.outcome.code
+                  |  – #{item.outcome.description || ''}
+                span.font-mono.text-sm.font-bold(class=item.isPassed ? 'text-success' : 'text-destructive')= item.achievedPercent + '%'
+      else
+        p.text-sm.text-muted-foreground Giảng viên chưa thiết lập chuẩn đầu ra cho lớp học này.

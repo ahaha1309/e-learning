@@ -7,7 +7,7 @@ const AttendanceSession = require('../../models/AttendanceSession');
 const AttendanceRecord = require('../../models/AttendanceRecord');
 const Lecture = require('../../models/Lecture');
 const Notification = require('../../models/Notification');
-const StudentProgress = require('../../models/StudentProgress');
+const { computeCourseProgress } = require('../../services/courseProgress.service');
 
 // 86400000 ms = 1 day
 const DAY = 86400000;
@@ -38,7 +38,7 @@ async function renderStudentDashboard(req, res, next) {
 
     const [memberships, submissionCount, examCount, gradedCount, allSubmissions] = await Promise.all([
       ClassroomMember.find({ student: studentId, status: 'approved' })
-        .populate({ path: 'classroom', select: 'name code' })
+        .populate({ path: 'classroom', select: 'name code isArchived' })
         .lean(),
       Submission.countDocuments({ student: studentId }),
       ExamSubmission.countDocuments({ student: studentId }),
@@ -46,41 +46,31 @@ async function renderStudentDashboard(req, res, next) {
       Submission.find({ student: studentId, status: 'graded' }).select('score submittedAt createdAt').lean()
     ]);
 
-    const enrolledCount = memberships.length;
+    const enrolledCount = memberships.filter(m => m.classroom && !m.classroom.isArchived).length;
     const completedCount = gradedCount;
 
     let totalScore = 0;
     allSubmissions.forEach(sub => { totalScore += (sub.score || 0); });
     const avgScore = allSubmissions.length > 0 ? Math.round(totalScore / allSubmissions.length) : 0;
 
-    const validMemberships = memberships.filter(m => m.classroom);
+    const validMemberships = memberships.filter(m => m.classroom && !m.classroom.isArchived);
     const classroomIds = validMemberships.map(m => m.classroom._id);
 
-    // ── Real progress per enrollment from StudentProgress ledger ──
-    const progressRows = await StudentProgress.find({ student: studentId, classroom: { $in: classroomIds } }).lean();
-    const doneByClassroom = {};
-    progressRows.forEach(p => {
-      if (p.status === 'completed') doneByClassroom[p.classroom] = (doneByClassroom[p.classroom] || 0) + 1;
-    });
-    const [lectureCounts, assignmentCounts] = await Promise.all([
-      classroomIds.length ? Lecture.aggregate([
-        { $match: { classroom: { $in: classroomIds }, isPublished: { $ne: false } } },
-        { $group: { _id: '$classroom', count: { $sum: 1 } } }
-      ]) : [],
-      classroomIds.length ? Assignment.aggregate([
-        { $match: { classroom: { $in: classroomIds } } },
-        { $group: { _id: '$classroom', count: { $sum: 1 } } }
-      ]) : []
-    ]);
-    const lectureMap = {}; lectureCounts.forEach(l => { lectureMap[l._id] = l.count; });
+    // Số bài tập mỗi lớp (dùng cho thống kê bài còn thiếu bên dưới).
+    const assignmentCounts = classroomIds.length ? await Assignment.aggregate([
+      { $match: { classroom: { $in: classroomIds } } },
+      { $group: { _id: '$classroom', count: { $sum: 1 } } }
+    ]) : [];
     const assignMap = {}; assignmentCounts.forEach(a => { assignMap[a._id] = a.count; });
 
-    const enrollments = validMemberships.map(m => {
-      const totalItems = (lectureMap[m.classroom._id] || 0) + (assignMap[m.classroom._id] || 0);
-      const done = doneByClassroom[m.classroom._id] || 0;
-      const progress = totalItems > 0 ? Math.min(100, Math.round((done / totalItems) * 100)) : 0;
+    // ── Tiến độ từng lớp: dùng chung computeCourseProgress với trang chi tiết lớp ──
+    // Tiến độ = số mục đã hoàn thành / tổng số mục ĐÃ XUẤT BẢN (bài giảng, bài tập,
+    // bài thi), nên con số trên dashboard luôn trùng với trang lớp học.
+    const enrollments = await Promise.all(validMemberships.map(async (m) => {
+      const tree = await computeCourseProgress(m.classroom, studentId);
+      const progress = tree ? tree.progressPercent : 0;
       return { classroom: { id: m.classroom._id, name: m.classroom.name, code: m.classroom.code }, progress };
-    });
+    }));
 
     // ── Upcoming deadlines: real assignments + exams due in the future ──
     const [dueAssignments, dueExams] = await Promise.all([
@@ -334,7 +324,7 @@ async function askGlobalAiAssistantHandler(req, res, next) {
     }
 
     const allMemberships = await ClassroomMember.find({ student: studentId, status: 'approved' }).populate('classroom').lean();
-    const classrooms = allMemberships.map(m => m.classroom).filter(Boolean);
+    const classrooms = allMemberships.map(m => m.classroom).filter((c) => c && !c.isArchived);
 
     const context = `
     Bạn là Trợ lý Học tập AI (AI Tutor) thân thiện dành cho sinh viên: "${req.user.name}".

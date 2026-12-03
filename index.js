@@ -137,6 +137,9 @@ app.use(
 );
 
 // ── Client Routes ─────────────────────────────────────────
+// Chế độ bảo trì do Admin bật trong cấu hình hệ thống
+app.use(require('./helper/systemSettings').maintenanceMiddleware);
+
 app.use('/auth/login', loginRateLimit);
 app.use('/auth/register', loginRateLimit);
 app.use('/auth', authRateLimit, authRoutes);
@@ -146,9 +149,11 @@ app.use('/teacher/classrooms/:classroomId/lectures', teacherLectureRoutes);
 app.use('/teacher/classrooms/:classroomId/assignments', teacherAssignmentRoutes);
 app.use('/teacher/classrooms/:classroomId/rubrics', teacherRubricRoutes);
 app.use('/teacher/classrooms/:classroomId/assignments/:assignmentId/submissions', teacherSubmissionRoutes);
-app.use('/student/classrooms/:classroomId/lectures', studentLectureRoutes);
-app.use('/student/classrooms/:classroomId/assignments', studentAssignmentRoutes);
-app.use('/student/classrooms/:classroomId/assignments/:assignmentId/submission', studentSubmissionRoutes);
+// Lớp đã lưu trữ: sinh viên không truy cập được bài giảng, bài tập, nộp bài
+const { blockArchivedClassroom } = require('./middleware/classroomAccess');
+app.use('/student/classrooms/:classroomId/lectures', blockArchivedClassroom, studentLectureRoutes);
+app.use('/student/classrooms/:classroomId/assignments', blockArchivedClassroom, studentAssignmentRoutes);
+app.use('/student/classrooms/:classroomId/assignments/:assignmentId/submission', blockArchivedClassroom, studentSubmissionRoutes);
 app.use('/teacher', teacherRoutes);
 app.use('/student', studentRoutes);
 app.use('/notifications', notificationRoutes);
@@ -277,7 +282,7 @@ async function startServer() {
           sessionStore.get(sid, (err, sess) => {
             if (!err && sess && sess.passport && sess.passport.user) {
               socket.userId = sess.passport.user;
-              socket.userRole = sess.userRole || 'student';
+              socket.userRole = sess.role || 'student';
               return next();
             }
             if (socket.handshake.auth && socket.handshake.auth.userId) {
@@ -517,8 +522,10 @@ async function startServer() {
       socket.meetingId = meetingId;
       socket.classroomId = classroomId;
       socket.userName = userName || 'Thành viên';
-      socket.userRole = userRole || 'student';
-      socket.userId = userId;
+      // Vai trò và định danh lấy từ middleware xác thực socket (JWT hoặc session),
+      // không tin giá trị userRole/userId do trình duyệt gửi lên.
+      socket.userRole = socket.userRole || 'student';
+      socket.userId = socket.userId || userId;
 
       socket.join(meetingId);
 

@@ -3,7 +3,7 @@ const Classroom = require('../../models/Classroom');
 const Assignment = require('../../models/Assignment');
 const Submission = require('../../models/Submission');
 const Rubric = require('../../models/Rubric');
-const { markComplete, CONTENT_TYPES } = require('../../helper/progress');
+const { markComplete, unmarkComplete, CONTENT_TYPES } = require('../../helper/progress');
 const { gradeWithRubric } = require('../../services/grading.service');
 
 function formatValidationErrors(req) {
@@ -248,6 +248,20 @@ async function deleteSubmissionHandler(req, res, next) {
       return res.status(404).render('errors/404', {
         title: 'Submission not found',
         path: req.originalUrl,
+      });
+    }
+
+    // Bài nộp đã bị xóa -> xóa luôn bản ghi tiến độ (completedAt + điểm cũ) của SV
+    // cho bài tập này, để tiến độ khóa học và sổ điểm không còn tính là "đã hoàn thành".
+    // Mỗi SV chỉ có một bài nộp cho mỗi bài tập (unique index), nhưng vẫn kiểm tra
+    // cho chắc: nếu còn bài nộp khác thì giữ nguyên tiến độ.
+    const studentId = submission.student._id || submission.student;
+    const remaining = await Submission.exists({ assignment: assignment.id, student: studentId });
+    if (!remaining) {
+      await unmarkComplete({
+        student: studentId,
+        itemType: CONTENT_TYPES.ASSIGNMENT,
+        itemId: assignment._id,
       });
     }
 

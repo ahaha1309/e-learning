@@ -136,7 +136,7 @@ block content
     .chat-container
       .chat-header
         div
-          h2.text-lg.font-bold #{classroom.name} Trò chuyện trực tiếp
+          h2.text-lg.font-bold Chat nhóm lớp · #{classroom.name}
           p.text-sm.opacity-80 Phòng thảo luận theo thời gian thực
       
       .chat-messages#chat-messages
@@ -203,9 +203,11 @@ block content
       const messageDiv = document.createElement('div');
       messageDiv.className = 'message' + (isMine ? ' mine' : '');
       
-      let avatarHtml = `<div class="message-avatar"><span>${msg.sender.name.charAt(0)}</span></div>`;
-      if (msg.sender.avatar) {
-        avatarHtml = `<div class="message-avatar"><img src="${msg.sender.avatar}" alt="${msg.sender.name}"></div>`;
+      function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      const senderName = esc(msg.sender.name);
+      let avatarHtml = `<div class="message-avatar"><span>${senderName.charAt(0)}</span></div>`;
+      if (msg.sender.avatarUrl) {
+        avatarHtml = `<div class="message-avatar"><img src="${esc(msg.sender.avatarUrl)}" alt="${senderName}"></div>`;
       }
       
       const timeString = new Date(msg.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
@@ -214,7 +216,7 @@ block content
         ${avatarHtml}
         <div>
           <div class="message-author">
-            <span>${msg.sender.name}</span>
+            <span>${senderName}</span>
             <span>${timeString}</span>
           </div>
           <div class="message-content">

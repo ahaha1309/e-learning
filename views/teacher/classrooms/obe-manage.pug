@@ -21,6 +21,38 @@ block content
           i.ph-bold.ph-arrow-left
           | Quay lại Lớp học
 
+    //- Thống kê mức độ đạt chuẩn đầu ra của toàn lớp
+    section(class="glass-panel p-6 rounded-2xl border border-border/60")
+      .flex.flex-col.md_flex-row.md_items-center.justify-between.gap-2.mb-4
+        h3.text-base.font-extrabold.tracking-tight Thống kê mức độ đạt chuẩn đầu ra của lớp
+        p.text-xs.text-muted-foreground #{studentCount} sinh viên đã duyệt
+      if cloStats && cloStats.length
+        table.w-full.text-sm
+          thead
+            tr.text-left.text-muted-foreground
+              th.py-2 CLO
+              th.py-2 Ngưỡng đạt
+              th.py-2 Số SV đạt
+              th.py-2(style='width:40%') Tỉ lệ đạt
+              th.py-2.text-right % trung bình
+          tbody
+            each st in cloStats
+              tr.border-t.border-border
+                td.py-2
+                  span.font-bold= st.code
+                  if st.description
+                    span.text-muted-foreground  – #{st.description}
+                td.py-2.font-mono= st.passThreshold + '%'
+                td.py-2.font-mono= st.passed + '/' + st.total
+                td.py-2
+                  .flex.items-center.gap-2
+                    .flex-1.rounded-full.bg-muted.overflow-hidden(style='height: 8px;')
+                      .h-full.rounded-full(class=st.passRate >= 50 ? 'bg-success' : 'bg-destructive', style='width: ' + st.passRate + '%')
+                    span.font-mono.text-xs.font-bold= st.passRate + '%'
+                td.py-2.text-right.font-mono= st.avgPercent + '%'
+      else
+        p.text-sm.text-muted-foreground Chưa có CLO nào; hãy thêm CLO và ánh xạ câu hỏi thi để xem thống kê.
+
     .grid.grid-cols-1.lg_grid-cols-3.gap-8
       
       //- Left: Create CLO form & List of existing CLOs
@@ -75,7 +107,7 @@ block content
           if exams.length === 0
             .text-center.py-12
               .w-12.h-12.rounded-xl.bg-muted.flex.items-center.justify-center.mx-auto.mb-4
-                i.ph-fill.ph-exam.text-2xl.text-muted-foreground/40
+                i.ph-fill.ph-exam.text-2xl(class='text-muted-foreground/40')
               p.text-sm.font-bold.text-muted-foreground Chưa có bài kiểm tra nào
               p.text-xs.text-muted-foreground.mt-1 Hãy tạo bài kiểm tra trước khi cấu hình OBE.
           else

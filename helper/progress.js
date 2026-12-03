@@ -46,7 +46,30 @@ async function markComplete({ student, classroom, itemType, itemId, evidence = {
   });
 }
 
+/**
+ * Removes a completion record (the reverse of markComplete). Used when the
+ * evidence for completion disappears, e.g. a teacher deletes a student's
+ * submission so the student can redo it. Without this the ledger would still
+ * report the item as completed (with the old score), which keeps the course
+ * progress tree and the gradebook out of sync with the Submission collection.
+ *
+ * itemId is a globally unique ObjectId (assignment/exam id), so the filter does
+ * not need the classroom; this also avoids missing the row if it was written
+ * with a classroom id taken from a different source.
+ *
+ * @param {Object} args
+ * @param {string} args.student  - User id
+ * @param {string} args.itemType - one of CONTENT_TYPES
+ * @param {string} args.itemId   - content item id
+ * @returns {Promise<number>} number of deleted rows
+ */
+async function unmarkComplete({ student, itemType, itemId }) {
+  const result = await StudentProgress.deleteMany({ student, itemType, itemId });
+  return result.deletedCount || 0;
+}
+
 module.exports = {
   markComplete,
+  unmarkComplete,
   CONTENT_TYPES,
 };

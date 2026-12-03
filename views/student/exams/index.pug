@@ -13,6 +13,9 @@ block content
 
     +pgHeader({ eyebrow: 'Học sinh', icon: 'ph-bold ph-exam', h1: 'Bài thi', subtitle: 'Lớp học: ' + classroom.name })
 
+    if closedError
+      p.alert.alert-danger.mb-4 Bài thi đã hết hạn, không thể bắt đầu lượt làm mới.
+
     if exams.length
       .space-y-4.animate-in.slide-in-up(style='animation-delay:100ms;')
         each exam in exams
@@ -26,8 +29,10 @@ block content
                   span.text-xs.text-muted-foreground Thời lượng: #{exam.duration > 0 ? exam.duration + ' phút' : 'Không giới hạn'}
                   if exam.endTime
                     span.text-xs.text-muted-foreground Hạn chót: #{exam.endTime.toLocaleString('en-GB')}
+                  if exam.isClosed
+                    span.badge-muted Đã đóng
             .flex.flex-wrap.gap-2.mt-4.pt-4.border-t.border-border
-              if !exam.hasTaken
+              if !exam.hasTaken && !exam.isClosed
                 a.btn-primary.btn-sm(href='/student/classrooms/' + classroom.id + '/exams/' + exam.id + '/take')
                   i.ph-bold.ph-play
                   | Làm bài thi

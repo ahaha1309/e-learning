@@ -28,7 +28,7 @@ block admin-content
                   th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.hidden.md_table-cell Lớp học
                   th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.hidden.md_table-cell Điểm
                   th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.hidden.md_table-cell Trạng thái
-                  th.px-6.py-3.text-center.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground Thao tác
+                  th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.col-actions Thao tác
               tbody.divide-y.divide-border
                 each exam in exams
                   tr.group.transition-colors(class='hover_bg-muted/30')
@@ -53,8 +53,9 @@ block admin-content
                         span.badge-success.badge-sm.shadow-sm Đã xuất bản
                       else
                         span.badge-muted.badge-sm.shadow-sm Bản nháp
-                    td.px-6.py-4.text-right
-                      a.p-2.inline-flex.rounded-lg.text-muted-foreground.hover_bg-muted.hover_text-foreground.transition-colors(href='/admin/exams/' + exam.id)
-                        i.ph-bold.ph-arrow-right.text-lg
+                    td.px-6.py-4.col-actions
+                      .actions-cell
+                        a.p-2.inline-flex.rounded-lg.text-muted-foreground.hover_bg-muted.hover_text-foreground.transition-colors(href='/admin/exams/' + exam.id, title='Xem chi tiết')
+                          i.ph-bold.ph-arrow-right.text-lg
       else
         +emptyState({ icon: 'ph-fill ph-exam', title: 'Không tìm thấy bài thi nào', desc: 'Chưa có bài thi nào được tạo.' })

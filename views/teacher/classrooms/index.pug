@@ -42,7 +42,7 @@ block content
                 th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground Mã
                 th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground Phê duyệt
                 th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground Đã tạo
-                th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground.text-center Hành động
+                th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground.col-actions Thao tác
             tbody(class='divide-y divide-border/60')
               - var skeletonRows = [1,2,3,4,5,6]
               each _ in skeletonRows
@@ -56,7 +56,9 @@ block content
                   td.py-5.px-6: .skeleton.rounded-md(class='!h-6 !w-20')
                   td.py-5.px-6: .skeleton.rounded-full(class='!h-5 !w-16')
                   td.py-5.px-6: .skeleton.skeleton-text-short(class='!w-24')
-                  td.py-5.px-6.text-center: .skeleton.rounded-full.ml-auto(class='!h-8 !w-20')
+                  td.py-5.px-6.col-actions
+                    .actions-cell
+                      .skeleton.rounded-full(class='!h-8 !w-20')
     else if classrooms.length
       .beam-border.deep-glass.overflow-hidden.animate-in.slide-in-up(class='rounded-[2rem] border-border/60', style='animation-delay: 200ms;')
         .table-wrap
@@ -67,7 +69,7 @@ block content
                 th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground Mã
                 th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground Phê duyệt
                 th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground Đã tạo
-                th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground.text-center Hành động
+                th.py-5.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground.col-actions Thao tác
             tbody(class='divide-y divide-border/60')
               each classroom in classrooms
                 tr.transition-colors.group(class='hover_bg-muted/10')
@@ -86,8 +88,9 @@ block content
                     else
                       span.badge-success.badge-sm Tự động
                   td.py-5.px-6.font-mono.text-sm.text-muted-foreground= classroom.createdAt.toLocaleDateString('en-GB')
-                  td.py-5.px-6.text-center
-                    a.btn-outline.btn-sm.rounded-full(class='hover_bg-muted/50', href='/teacher/classrooms/' + classroom.id) Quản lý
+                  td.py-5.px-6.col-actions
+                    .actions-cell
+                      a.btn-outline.btn-sm.rounded-full(class='hover_bg-muted/50', href='/teacher/classrooms/' + classroom.id) Quản lý
     else
       .deep-glass.h-96.flex.flex-col.items-center.justify-center.text-center.animate-in.fade-in(class='rounded-[2rem] border-border/60', style='animation-delay: 200ms;')
         .w-24.h-24.rounded-3xl.flex.items-center.justify-center.mb-8(class='bg-muted/50')

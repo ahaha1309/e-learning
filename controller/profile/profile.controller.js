@@ -1,6 +1,7 @@
 const { validationResult } = require('express-validator');
+const { checkPasswordPolicy } = require('../../helper/systemSettings');
 const { getProfileById, updateProfile, changePassword } = require('./profile.service');
-const { uploadImageBuffer } = require('../../middleware/imageUpload');
+const { uploadImageBuffer, destroyCloudinaryImage } = require('../../middleware/imageUpload');
 
 function formatValidationErrors(req) {
   const result = validationResult(req);
@@ -65,7 +66,13 @@ async function updateProfileHandler(req, res, next) {
       ? await uploadImageBuffer(uploadedFile, 'avatars')
       : existingUser.avatarUrl;
 
+    const previousAvatarUrl = existingUser.avatarUrl;
     await updateProfile(req.user.id, { ...req.body, avatarUrl: secureUrl });
+
+    // Đã đổi ảnh đại diện mới -> xóa ảnh cũ trên Cloudinary để không bị mồ côi
+    if (uploadedFile && secureUrl && previousAvatarUrl && previousAvatarUrl !== secureUrl) {
+      await destroyCloudinaryImage(previousAvatarUrl);
+    }
     return res.redirect('/profile');
   } catch (error) {
     return next(error);
@@ -88,7 +95,7 @@ async function renderPasswordForm(req, res, next) {
 
 async function changePasswordHandler(req, res, next) {
   try {
-    const validationMessage = formatValidationErrors(req);
+    const validationMessage = formatValidationErrors(req) || (await checkPasswordPolicy(req.body.newPassword));
     if (validationMessage) {
       return res.status(422).render('profile/password', {
         title: 'Change password',

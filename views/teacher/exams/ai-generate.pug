@@ -8,6 +8,7 @@ block content
     data-csrf=csrfToken,
     data-import-url='/teacher/classrooms/' + classroom.id + '/exams/' + exam.id + '/import-questions',
     data-generate-url='/teacher/classrooms/' + classroom.id + '/exams/' + exam.id + '/ai-generate',
+    data-bank-import-url='/teacher/question-banks/import-ai',
     hidden
   )
 
@@ -258,5 +259,22 @@ block content
             i.ph-bold.ph-circle-notch.animate-spin(aria-hidden='true')
           i.ph-bold.ph-floppy-disk(aria-hidden='true')
           | Lưu vào Bài thi
+
+      //- Lưu bản nháp đã duyệt vào ngân hàng câu hỏi của giảng viên
+      .border-t.border-border.pt-6.space-y-4
+        h3.text-base.font-bold.text-center Hoặc lưu vào ngân hàng câu hỏi
+        .grid.grid-cols-1.md_grid-cols-3.gap-3
+          input#bank-subject.h-11.px-4.rounded-xl.bg-background.border.border-border(type='text', maxlength='200', placeholder='Môn học (bắt buộc)', aria-label='Môn học')
+          input#bank-chapter.h-11.px-4.rounded-xl.bg-background.border.border-border(type='text', maxlength='200', placeholder='Chương (bắt buộc)', aria-label='Chương')
+          select#bank-difficulty.h-11.px-4.rounded-xl.bg-background.border.border-border(aria-label='Mức độ nhận thức')
+            option(value='nhan_biet') Nhận biết
+            option(value='thong_hieu') Thông hiểu
+            option(value='van_dung') Vận dụng
+            option(value='van_dung_cao') Vận dụng cao
+        p#save-bank-msg.text-sm.text-center(hidden)
+        .flex.justify-center
+          button#save-bank-btn.btn-outline.h-12.px-8.rounded-full(type='button')
+            i.ph-bold.ph-bank(aria-hidden='true')
+            | Lưu vào Ngân hàng câu hỏi
 
   script(src='/js/ai-question-gen.js', defer)

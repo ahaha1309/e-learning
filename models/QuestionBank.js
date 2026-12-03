@@ -22,7 +22,7 @@ const questionBankSchema = new Schema(
     },
     difficulty: {
       type: String,
-      enum: ['nhan_biet', 'thong_hieu', 'van_dung'],
+      enum: ['nhan_biet', 'thong_hieu', 'van_dung', 'van_dung_cao'],
       default: 'nhan_biet',
       required: true,
     },

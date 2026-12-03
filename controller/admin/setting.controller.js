@@ -1,6 +1,7 @@
 const SystemSetting = require('../../models/SystemSetting');
-const { uploadImageBuffer } = require('../../middleware/imageUpload');
+const { uploadImageBuffer, destroyCloudinaryImage } = require('../../middleware/imageUpload');
 const courseRegistrationService = require('../../services/courseRegistration.service');
+const { clearSettingsCache } = require('../../helper/systemSettings');
 
 // Resolve a settings-level image field: if a new image file was uploaded,
 // send it to Cloudinary and return ONLY the secure_url; otherwise keep the
@@ -110,6 +111,12 @@ async function updateSettingsHandler(req, res, next) {
     const payload = req.body;
 
     const bool = (v) => v === 'true';
+
+    // Lấy logo/favicon hiện tại từ CSDL (không tin giá trị ẩn trong form)
+    // để xóa ảnh cũ trên Cloudinary sau khi đã lưu ảnh mới.
+    const previousImages = {};
+    (await SystemSetting.find({ key: { $in: ['logoUrl', 'faviconUrl'] } }).lean())
+      .forEach((s) => { previousImages[s.key] = s.value; });
     const num = (v, d) => Number(v) || d;
 
     // Logo & favicon: uploaded image files -> Cloudinary secure_url only.
@@ -218,6 +225,16 @@ async function updateSettingsHandler(req, res, next) {
       );
     }
 
+    // Ảnh logo/favicon đã được thay bằng ảnh mới -> xóa ảnh cũ trên Cloudinary
+    for (const key of ['logoUrl', 'faviconUrl']) {
+      const oldUrl = previousImages[key];
+      const newUrl = settingsMap[key].value;
+      if (oldUrl && newUrl && oldUrl !== newUrl) {
+        await destroyCloudinaryImage(oldUrl);
+      }
+    }
+
+    clearSettingsCache();
     return res.redirect('/admin/settings?feedback=Settings+updated+successfully');
   } catch (error) {
     return next(error);

@@ -71,9 +71,57 @@ function canStartAttempt(submittedCount, maxAttempts) {
   return count < max;
 }
 
+/**
+ * Làm sạch bản nháp đáp án do trình duyệt gửi lên khi tự lưu.
+ * Chỉ giữ các khóa dạng "q_<ObjectId>", giá trị là chuỗi hoặc mảng chuỗi,
+ * giới hạn độ dài để tránh lạm dụng dung lượng lưu trữ.
+ *
+ * @param {object} raw - dữ liệu thô từ req.body.answers
+ * @returns {object} bản nháp hợp lệ
+ */
+function sanitizeDraftAnswers(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const keys = Object.keys(raw).slice(0, 500);
+  for (const key of keys) {
+    if (!/^q_[a-f0-9]{24}$/i.test(key)) continue;
+    const value = raw[key];
+    if (typeof value === 'string') {
+      out[key] = value.slice(0, 20000);
+    } else if (Array.isArray(value)) {
+      out[key] = value.filter((v) => typeof v === 'string' && /^[a-f0-9]{24}$/i.test(v)).slice(0, 20);
+    }
+  }
+  return out;
+}
+
+/**
+ * Bài thi đã đóng khi có thời điểm kết thúc (endTime) và thời điểm đó đã qua.
+ */
+function isExamClosed(exam, now = new Date()) {
+  if (!exam || !exam.endTime) return false;
+  const end = new Date(exam.endTime).getTime();
+  return Number.isFinite(end) && now.getTime() > end;
+}
+
+/**
+ * Hạn nộp của một lượt thi không được vượt quá thời điểm đóng đề.
+ * Trả về thời điểm sớm hơn giữa hạn theo thời lượng và endTime (null nếu cả hai đều không có).
+ */
+function capDeadlineByExamEnd(deadlineAt, examEndTime) {
+  if (!examEndTime) return deadlineAt || null;
+  const end = new Date(examEndTime);
+  if (!Number.isFinite(end.getTime())) return deadlineAt || null;
+  if (!deadlineAt || end < new Date(deadlineAt)) return end;
+  return deadlineAt;
+}
+
 module.exports = {
   SUBMIT_GRACE_MS,
+  isExamClosed,
+  capDeadlineByExamEnd,
   computeDeadline,
   evaluateDeadline,
   canStartAttempt,
+  sanitizeDraftAnswers,
 };

@@ -27,6 +27,7 @@ router.get('/', qbController.renderQuestionBankIndex);
 router.get('/api/search', qbController.searchQuestionsApi);
 router.get('/new', qbController.renderCreateQuestion);
 router.post('/', validateQuestion, handleValidation, qbController.createQuestionHandler);
+router.post('/import-ai', qbController.importAiQuestionsHandler);
 router.post('/:id/delete', qbController.deleteQuestionHandler);
 
 module.exports = router;

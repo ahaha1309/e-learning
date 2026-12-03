@@ -28,7 +28,7 @@ block content
               th Trạng thái
               th Điểm
               th Chấm điểm
-              th.text-center Hành động
+              th.col-actions Hành động
           tbody
             each sub in submissions
               tr
@@ -46,9 +46,10 @@ block content
                     span.badge-warning.badge-sm Chờ chấm
                   else
                     span.badge-success.badge-sm Đã chấm
-                td.text-right
+                td.col-actions
                   if sub.status !== 'in_progress'
-                    a.pill(href='/teacher/classrooms/' + classroom.id + '/exams/' + exam.id + '/submissions/' + sub.id + '/grade') Xem & Chấm
+                    .actions-cell
+                      a.pill(href='/teacher/classrooms/' + classroom.id + '/exams/' + exam.id + '/submissions/' + sub.id + '/grade') Xem & Chấm
     else
       .empty-state
         .w-16.h-16.rounded-xl.bg-muted.flex.items-center.justify-center.mb-4

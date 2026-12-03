@@ -2,6 +2,7 @@ const { validationResult } = require('express-validator');
 
 const User = require('../../models/User');
 const SystemSetting = require('../../models/SystemSetting');
+const { checkPasswordPolicy } = require('../../helper/systemSettings');
 const {
   registerUser,
   authenticateUser,
@@ -76,7 +77,7 @@ async function register(req, res, next) {
       return res.status(403).send('Registration is closed.');
     }
 
-    const validationMessage = getValidationErrors(req);
+    const validationMessage = getValidationErrors(req) || (await checkPasswordPolicy(req.body.password));
     if (validationMessage) {
       return res.status(422).render('auth/register', {
         title: 'Create account',

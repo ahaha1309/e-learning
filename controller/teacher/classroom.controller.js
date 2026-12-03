@@ -6,6 +6,7 @@ const Category = require('../../models/Category');
 const { computeGradebook } = require('../../services/gradebook.service');
 const meetingService = require('../../services/meeting.service');
 const User = require('../../models/User');
+const { sendNotification } = require('../../helper/notification.helper');
 
 function formatValidationErrors(req) {
   const result = validationResult(req);
@@ -177,6 +178,13 @@ async function approveMemberHandler(req, res, next) {
     member.approvedAt = new Date();
     await member.save();
 
+    await sendNotification(
+      member.student,
+      'Yêu cầu tham gia lớp đã được duyệt',
+      `Bạn đã được duyệt vào lớp "${classroom.name}" (mã ${classroom.code}).`,
+      `/student/classrooms/${classroom.id}`
+    );
+
     return res.redirect(`/teacher/classrooms/${classroom.id}?feedback=${encodeURIComponent('Student approved.')}`);
   } catch (error) {
     return next(error);
@@ -203,6 +211,13 @@ async function rejectMemberHandler(req, res, next) {
 
     member.status = 'rejected';
     await member.save();
+
+    await sendNotification(
+      member.student,
+      'Yêu cầu tham gia lớp bị từ chối',
+      `Giảng viên đã từ chối yêu cầu tham gia lớp "${classroom.name}" (mã ${classroom.code}) của bạn.`,
+      '/student/classrooms'
+    );
 
     return res.redirect(`/teacher/classrooms/${classroom.id}?feedback=${encodeURIComponent('Student rejected.')}`);
   } catch (error) {
@@ -432,13 +447,21 @@ async function addManualMembersApi(req, res, next) {
         const member = new ClassroomMember({
           classroom: classroom.id,
           student: studentId,
-          status: 'active', // Add directly as active
+          status: 'approved', // Add directly as an approved member (enum: pending|approved|rejected|left)
           approvedAt: new Date()
         });
         await member.save();
         addedMembers.push(member);
       }
     }
+
+    // Báo cho sinh viên vừa được thêm biết mình đã vào lớp nào
+    await Promise.allSettled(addedMembers.map((m) => sendNotification(
+      m.student,
+      'Bạn đã được thêm vào lớp học',
+      `Giảng viên ${req.user.name || ''} đã thêm bạn vào lớp "${classroom.name}" (mã ${classroom.code}).`,
+      `/student/classrooms/${classroom.id}`
+    )));
 
     return res.json({ success: true, count: addedMembers.length });
   } catch (error) {

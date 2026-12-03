@@ -112,6 +112,7 @@ block content
               datetime='',
               data-duration=exam.duration,
               data-started=submission.startedAt.toISOString(),
+              data-deadline=(submission.deadlineAt ? submission.deadlineAt.toISOString() : ''),
               aria-label='Thời gian còn lại'
             ) --:--
         else
@@ -236,6 +237,12 @@ block content
           )= index + 1
       .ml-auto.text-xs.font-bold.text-muted-foreground= (questions ? questions.length : 0) + ' câu hỏi'
 
+  //- Bản nháp đáp án đã tự lưu trên máy chủ (dùng để khôi phục khi mất kết nối)
+  - var draftJson = JSON.stringify((submission && submission.draftAnswers) || {}).replace(/</g, '\\u003c')
+  - var draftSavedAt = submission && submission.draftSavedAt ? new Date(submission.draftSavedAt).toISOString() : ''
+  script#exam-draft(type='application/json', data-saved-at=draftSavedAt)!= draftJson
+  script#exam-autosave-config(type='application/json')!= JSON.stringify({ url: '/student/classrooms/' + classroom.id + '/exams/' + exam.id + '/autosave', submissionId: String(submission.id), csrfToken: csrfToken })
+  script(src='/js/exam-autosave.js')
   //- ── TIMER SCRIPT ────────────────────────────────────────────────────────
   script.
     (function () {
@@ -243,7 +250,8 @@ block content
       if (timerEl) {
         var durationMins = parseInt(timerEl.dataset.duration, 10);
         var startedAt    = new Date(timerEl.dataset.started).getTime();
-        var endTime      = startedAt + durationMins * 60 * 1000;
+        var deadline     = timerEl.dataset.deadline ? new Date(timerEl.dataset.deadline).getTime() : NaN;
+        var endTime      = isNaN(deadline) ? startedAt + durationMins * 60 * 1000 : deadline;
 
         var interval = setInterval(function () {
           var now      = Date.now();

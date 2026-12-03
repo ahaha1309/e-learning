@@ -1,8 +1,9 @@
 const express = require('express');
+const { csrfProtection } = require('../middleware/csrf');
 const { requireAdminAuth, attachAdminLocals } = require('../middleware/adminAuth');
 const { revokeRefreshToken } = require('../controller/auth/auth.service');
 const { renderAdminDashboard, getDashboardApi } = require('../controller/admin/dashboard.controller');
-const { listUsers, renderNewUser, createUser, renderEditUser, updateUser, deleteUser } = require('../controller/admin/user.controller');
+const { listUsers, renderNewUser, createUser, renderEditUser, updateUser, deleteUser, toggleUserStatus } = require('../controller/admin/user.controller');
 const { listStudents } = require('../controller/admin/student.controller');
 const { listClassrooms, showClassroom } = require('../controller/admin/classroom.controller');
 const { listExams, showExam, renderAdminEditExam, updateAdminExamHandler } = require('../controller/admin/exam.controller');
@@ -113,6 +114,7 @@ router.get('/users/:userId', renderEditUser);
 router.get('/users/:userId/edit', renderEditUser);
 router.post('/users/:userId', updateUser);
 router.post('/users/:userId/delete', deleteUser);
+router.post('/users/:userId/toggle-status', toggleUserStatus);
 
 // Student management
 router.get('/students', listStudents);
@@ -159,7 +161,7 @@ router.post('/exams/:examId/edit', updateAdminExamHandler);
 router.get('/assignments', listAssignments);
 router.get('/assignments/:assignmentId', showAssignment);
 router.get('/assignments/:assignmentId/edit', renderAdminEditAssignment);
-router.post('/assignments/:assignmentId/edit', uploadAssignmentFile, updateAdminAssignmentHandler);
+router.post('/assignments/:assignmentId/edit', uploadAssignmentFile, csrfProtection, updateAdminAssignmentHandler);
 
 // Discussion management
 router.get('/discussions', listDiscussions);
@@ -171,14 +173,14 @@ router.get('/notifications', listNotifications);
 // Settings
 router.get('/settings', renderSettings);
 // Logo & favicon are now uploaded image files (Cloudinary), not manual URLs.
-router.post('/settings', buildImageUpload(['logo', 'favicon']), updateSettingsHandler);
+router.post('/settings', buildImageUpload(['logo', 'favicon']), csrfProtection, updateSettingsHandler);
 
 // Audit Logs
 router.get('/audit', listAuditLogs);
 
 // SIS Integration
 router.get('/sis', renderSISPanel);
-router.post('/sis/import', require('multer')().single('rosterFile'), importRosterHandler);
+router.post('/sis/import', require('multer')().single('rosterFile'), csrfProtection, importRosterHandler);
 router.get('/sis/export/:classroomId', exportGradesHandler);
 
 module.exports = router;

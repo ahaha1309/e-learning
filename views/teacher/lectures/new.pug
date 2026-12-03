@@ -66,19 +66,14 @@ block content
               option(value='text', selected=(formData.resourceType || 'text') === 'text') Không có (Chỉ Văn bản)
               option(value='video', selected=formData.resourceType === 'video') Video (MP4)
               option(value='pdf', selected=formData.resourceType === 'pdf') Tài liệu PDF
+              option(value='image', selected=formData.resourceType === 'image') Hình ảnh
               option(value='document', selected=formData.resourceType === 'document') Tài liệu Khác
-              option(value='link', selected=formData.resourceType === 'link') Liên kết Ngoài
 
           .space-y-2
             label.text-sm.font-bold.uppercase.tracking-widest.text-muted-foreground(for='assetFile') Tải lên Tệp Tài sản
             .relative.w-full
               input#assetFile.w-full.h-14.px-5.rounded-xl.bg-background.border.font-medium.file-upload(class='border-border/60 focus_ring-2 focus_ring-primary focus_border-transparent', type='file', name='assetFile', accept='.pdf,.doc,.docx,.ppt,.pptx,.mp4,.webm,.jpg,.jpeg,.png,.webp,.zip')
-            p.text-xs.text-muted-foreground Tải lên một tệp (PDF, DOC, PPT, MP4, hình ảnh, ZIP). Tối đa 200MB. Ghi đè URL Tài sản nếu được cung cấp.
-
-          .space-y-2
-            label.text-sm.font-bold.uppercase.tracking-widest.text-muted-foreground(for='resourceUrl') Hoặc URL Tài sản Ngoài
-            input#resourceUrl.w-full.h-14.px-5.rounded-xl.bg-background.border.font-medium(class='border-border/60 focus_ring-2 focus_ring-primary focus_border-transparent', type='url', name='resourceUrl', value=formData.resourceUrl || '', placeholder='https://...')
-            p.text-xs.text-muted-foreground Cung cấp URL trực tiếp đến tệp phương tiện. Chỉ được sử dụng nếu không có tệp nào được tải lên.
+            p.text-xs.text-muted-foreground Tải lên một tệp (PDF, DOC, PPT, MP4, hình ảnh, ZIP). Tối đa 200MB.
 
         .glass-panel.p-8.space-y-8(class='rounded-[2rem] border-border/60')
           .flex.items-center.gap-3.pb-4.border-b(class='border-border/60')
@@ -89,7 +84,7 @@ block content
           .space-y-2
             label.text-sm.font-bold.uppercase.tracking-widest.text-muted-foreground(for='isPublished') Trạng thái
             select#isPublished.w-full.h-14.px-5.rounded-xl.bg-background.border.font-medium.appearance-none(class='border-border/60 focus_ring-2 focus_ring-primary focus_border-transparent', name='isPublished')
-              option(value='true', selected=(formData.isPublished || 'true') !== 'false') Đã xuất bản (Công khai)
+              option(value='true', selected=formData.isPublished !== 'false') Đã xuất bản (Công khai)
               option(value='false', selected=formData.isPublished === 'false') Bản nháp (Ẩn)
 
           button.btn-primary.w-full.h-14.rounded-xl.text-base.font-bold.shadow-diffused.active_scale-95.transition-transform(type='submit')

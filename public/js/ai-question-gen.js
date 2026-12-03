@@ -17,6 +17,7 @@
   var CSRF_TOKEN    = meta.dataset.csrf;
   var IMPORT_URL    = meta.dataset.importUrl;
   var GENERATE_URL  = meta.dataset.generateUrl;
+  var BANK_IMPORT_URL = meta.dataset.bankImportUrl;
 
   // ── DOM refs ───────────────────────────────────────────────────────────────
   var dropZone          = document.getElementById('ai-drop-zone');
@@ -391,6 +392,53 @@
         showSaveError('Lỗi kết nối mạng: ' + err.message);
       });
   });
+
+  // ── Save Questions to Question Bank ───────────────────────────────────────
+  var saveBankBtn = document.getElementById('save-bank-btn');
+  var saveBankMsg = document.getElementById('save-bank-msg');
+  function showBankMsg(text, ok) {
+    if (!saveBankMsg) return;
+    saveBankMsg.textContent = text;
+    saveBankMsg.className = 'text-sm text-center ' + (ok ? 'text-success' : 'text-destructive');
+    saveBankMsg.hidden = false;
+  }
+  if (saveBankBtn && BANK_IMPORT_URL) {
+    saveBankBtn.addEventListener('click', function () {
+      if (generatedQuestions.length === 0) return;
+      var subject = document.getElementById('bank-subject').value.trim();
+      var chapter = document.getElementById('bank-chapter').value.trim();
+      if (!subject || !chapter) {
+        showBankMsg('Vui lòng nhập môn học và chương trước khi lưu vào ngân hàng.', false);
+        return;
+      }
+      saveBankBtn.disabled = true;
+      fetch(BANK_IMPORT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CSRF-Token': CSRF_TOKEN },
+        body: JSON.stringify({
+          subject: subject,
+          chapter: chapter,
+          difficulty: document.getElementById('bank-difficulty').value,
+          questions: generatedQuestions.map(function (q) {
+            return { content: q.content, options: q.options };
+          }),
+        }),
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          saveBankBtn.disabled = false;
+          if (data.success) {
+            showBankMsg('Đã lưu ' + data.count + ' câu hỏi vào ngân hàng câu hỏi.', true);
+          } else {
+            showBankMsg(data.message || 'Không thể lưu vào ngân hàng câu hỏi.', false);
+          }
+        })
+        .catch(function (err) {
+          saveBankBtn.disabled = false;
+          showBankMsg('Lỗi kết nối mạng: ' + err.message, false);
+        });
+    });
+  }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
   function escHtml(str) {

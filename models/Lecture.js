@@ -45,7 +45,7 @@ const lectureSchema = new Schema(
     },
     resourceType: {
       type: String,
-      enum: ['pdf', 'ppt', 'video', 'document', 'link', 'text'],
+      enum: ['pdf', 'ppt', 'video', 'image', 'document', 'link', 'text'],
       default: 'text',
     },
     orderIndex: {

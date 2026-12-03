@@ -59,6 +59,11 @@ const classroomMemberSchema = new Schema(
       type: Boolean,
       default: false,
     },
+    // Thời điểm sinh viên tự rời lớp (status = left). Tiến độ và điểm vẫn được giữ.
+    leftAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

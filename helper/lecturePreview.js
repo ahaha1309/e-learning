@@ -1,3 +1,11 @@
+const path = require('path');
+
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+
+function fileExtension(url) {
+  return path.extname(String(url).split('?')[0].split('#')[0]).toLowerCase();
+}
+
 function isLocalUrl(url) {
   return !url.startsWith('http://') && !url.startsWith('https://');
 }
@@ -9,6 +17,16 @@ function buildPreviewModel(lecture) {
   if (!resourceUrl) {
     return {
       mode: 'empty',
+      resourceUrl,
+      resourceType,
+    };
+  }
+
+  const ext = fileExtension(resourceUrl);
+
+  if (resourceType === 'image' || (isLocalUrl(resourceUrl) && IMAGE_EXTENSIONS.has(ext))) {
+    return {
+      mode: 'image',
       resourceUrl,
       resourceType,
     };
@@ -34,8 +52,9 @@ function buildPreviewModel(lecture) {
     // Office Online only works with publicly accessible URLs.
     // Local / uploaded files (relative paths) must be downloaded instead.
     if (isLocalUrl(resourceUrl)) {
+      // Chỉ DOCX hiển thị được bằng mammoth; các tệp còn lại (ZIP, DOC, PPT...) cho tải về
       return {
-        mode: 'download',
+        mode: ext === '.docx' ? 'download' : 'file',
         resourceUrl,
         resourceType,
       };

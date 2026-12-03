@@ -80,7 +80,7 @@ block content
                       th.py-4.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground Lớp học
                       th.py-4.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground.hidden.sm_table-cell Mã
                       th.py-4.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground Trạng thái
-                      th.py-4.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground.text-center Hành động
+                      th.py-4.px-6.text-xs.font-bold.uppercase.tracking-widest.text-muted-foreground.col-actions Thao tác
                   tbody(class='divide-y divide-border/60')
                     each c in classrooms.slice(0, 5)
                       tr.transition-colors(class='hover_bg-muted/10')
@@ -92,8 +92,9 @@ block content
                         td.py-4.px-6.font-mono.text-sm.text-muted-foreground.hidden.sm_table-cell= c.code || '—'
                         td.py-4.px-6
                           span(class=c.isArchived ? 'badge badge-muted badge-sm' : 'badge badge-success badge-sm')= c.isArchived ? 'Đã lưu trữ' : 'Hoạt động'
-                        td.py-4.px-6.text-center
-                          a.btn-outline.btn-sm.rounded-full.transition-colors(class='hover_bg-muted/50 hover_border-primary/30', href='/teacher/classrooms/' + c._id) Quản lý
+                        td.py-4.px-6.col-actions
+                          .actions-cell
+                            a.btn-outline.btn-sm.rounded-full.transition-colors(class='hover_bg-muted/50 hover_border-primary/30', href='/teacher/classrooms/' + c._id) Quản lý
           else
             .glass-panel.p-10.text-center(class='rounded-[2rem] border-border/60')
               .w-16.h-16.rounded-2xl.bg-muted.flex.items-center.justify-center.mx-auto.mb-6

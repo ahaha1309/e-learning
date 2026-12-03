@@ -1,4 +1,5 @@
 const express = require('express');
+const { csrfProtection } = require('../middleware/csrf');
 const { classroomIdRules } = require('../validate/teacher/classroom.validate');
 const {
   renderExamIndex,
@@ -31,10 +32,10 @@ const router = express.Router({ mergeParams: true });
 
 router.get('/', classroomIdRules, renderExamIndex);
 router.get('/new', classroomIdRules, renderCreateExam);
-router.post('/', classroomIdRules, uploadExamFile, createExamHandler);
+router.post('/', classroomIdRules, uploadExamFile, csrfProtection, createExamHandler);
 router.get('/:examId', classroomIdRules, renderExamDetail);
 router.get('/:examId/edit', classroomIdRules, renderEditExam);
-router.post('/:examId/edit', classroomIdRules, uploadExamFile, updateExamHandler);
+router.post('/:examId/edit', classroomIdRules, uploadExamFile, csrfProtection, updateExamHandler);
 router.get('/:examId/questions', classroomIdRules, renderManageQuestions);
 router.post('/:examId/questions', classroomIdRules, addQuestionHandler);
 router.post('/:examId/questions/:questionId/delete', classroomIdRules, deleteQuestionHandler);
@@ -44,7 +45,7 @@ router.get('/:examId/import', classroomIdRules, renderImportPage);
 router.post('/:examId/import-questions', classroomIdRules, bulkImportQuestionsHandler);
 router.get('/:examId/ai-generate', classroomIdRules, renderAiGenerate);
 // NOTE: uploadAiDoc is called inside generateQuestionsHandler (handles its own multer error)
-router.post('/:examId/ai-generate', classroomIdRules, generateQuestionsHandler);
+router.post('/:examId/ai-generate', classroomIdRules, csrfProtection, generateQuestionsHandler);
 router.get('/:examId/submissions', classroomIdRules, renderSubmissions);
 router.get('/:examId/submissions/:submissionId/grade', classroomIdRules, renderGradeSubmission);
 router.post('/:examId/submissions/:submissionId/grade', classroomIdRules, submitGradeHandler);

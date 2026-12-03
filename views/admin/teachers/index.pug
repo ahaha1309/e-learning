@@ -70,7 +70,7 @@ block admin-content
                     th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground Giảng viên
                     th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.hidden.md_table-cell Trạng thái
                     th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.hidden.lg_table-cell Ngày tham gia
-                    th.px-6.py-3.text-center.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground Thao tác
+                    th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.col-actions Thao tác
                 tbody.divide-y.divide-border
                   each teacher in allTeachers
                     tr.group.transition-colors(class='hover_bg-muted/30')
@@ -101,28 +101,31 @@ block admin-content
                             span.text-sm.text-foreground.capitalize= teacher.status
                       td.px-6.py-4.hidden.lg_table-cell
                         span.text-sm.text-muted-foreground= teacher.createdAt ? new Date(teacher.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A'
-                      td.px-6.py-4.text-right
-                        .flex.items-center.justify-end.gap-1
+                      td.px-6.py-4.col-actions
+                        .actions-cell
                           a.p-2.inline-flex.rounded-lg.text-muted-foreground.transition-colors(
                             href='/admin/users/' + teacher.id,
                             class='hover_bg-info/10 hover_text-info',
+                            aria-label='Xem ' + teacher.name,
                             title='Xem'
                           )
-                            i.bi.bi-eye.text-base
+                            i.ph-bold.ph-eye.text-base
                           a.p-2.inline-flex.rounded-lg.text-muted-foreground.transition-colors(
                             href='/admin/users/' + teacher.id + '/edit',
                             class='hover_bg-primary/10 hover_text-primary',
+                            aria-label='Sửa ' + teacher.name,
                             title='Sửa'
                           )
-                            i.bi.bi-pencil.text-base
+                            i.ph-bold.ph-pencil-simple.text-base
                           form(method='POST', action='/admin/users/' + teacher.id + '/delete', onsubmit="return confirm('Xóa vĩnh viễn giảng viên này?');", style='display:inline')
                             input(type='hidden', name='_csrf', value=csrfToken)
                             button.p-2.inline-flex.rounded-lg.text-muted-foreground.transition-colors(
                               type='submit',
                               class='hover_bg-destructive/10 hover_text-destructive',
+                              aria-label='Xóa ' + teacher.name,
                               title='Xóa'
                             )
-                              i.bi.bi-trash.text-base
+                              i.ph-bold.ph-trash.text-base
         else
           .empty-state.border-0.rounded-none.bg-transparent.py-16
             .w-16.h-16.rounded-2xl.bg-muted.flex.items-center.justify-center.mb-4

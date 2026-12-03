@@ -195,12 +195,41 @@ async function renderClassroomOBEManagement(req, res, next) {
     // Fetch classroom exams
     const exams = await Exam.find({ classroom: classroomId }).lean();
 
+    // Thống kê mức độ đạt chuẩn đầu ra của toàn lớp: tính lại kết quả cho từng
+    // sinh viên đã duyệt rồi tổng hợp theo từng CLO (số đạt / tổng, % trung bình).
+    const members = await ClassroomMember.find({ classroom: classroomId, status: 'approved' }).select('student').lean();
+    if (clos.length) {
+      for (const m of members) {
+        await calculateOutcomeAttainments(m.student, classroomId);
+      }
+    }
+    const studentIds = members.map((m) => m.student);
+    const cloResults = clos.length
+      ? await StudentOutcomeResult.find({ classroom: classroomId, student: { $in: studentIds }, outcome: { $in: clos.map((c) => c._id) } }).lean()
+      : [];
+    const cloStats = clos.map((clo) => {
+      const rows = cloResults.filter((r) => String(r.outcome) === String(clo._id));
+      const passed = rows.filter((r) => r.isPassed).length;
+      const avg = rows.length ? rows.reduce((sum, r) => sum + (r.achievedPercent || 0), 0) / rows.length : 0;
+      return {
+        code: clo.code,
+        description: clo.description,
+        passThreshold: clo.passThreshold || 50,
+        total: rows.length,
+        passed,
+        passRate: rows.length ? Math.round((passed / rows.length) * 100) : 0,
+        avgPercent: Math.round(avg * 10) / 10,
+      };
+    });
+
     res.render('teacher/classrooms/obe-manage', {
       title: `Quản lý chuẩn đầu ra OBE - ${classroom.name}`,
       classroom,
       plos,
       clos,
       exams,
+      cloStats,
+      studentCount: members.length,
       csrfToken: req.csrfToken ? req.csrfToken() : ''
     });
   } catch (error) {
@@ -346,9 +375,46 @@ async function apiCreateCLO(req, res, next) {
   }
 }
 
+/**
+ * Sổ điểm cá nhân của sinh viên: điểm C, B, A, điểm tổng kết, điểm chữ, thang 4
+ * và tình trạng đạt các chuẩn đầu ra (CLO) của lớp.
+ */
+async function renderStudentGradebook(req, res, next) {
+  try {
+    const { classroomId } = req.params;
+    const studentId = req.user.id;
+
+    const classroom = await Classroom.findById(classroomId).lean();
+    if (!classroom || classroom.isArchived) {
+      return res.status(404).render('errors/404', { title: 'Classroom not found', path: req.originalUrl });
+    }
+    const member = await ClassroomMember.findOne({ classroom: classroomId, student: studentId, status: 'approved' }).lean();
+    if (!member) {
+      return res.status(403).render('errors/403', { message: 'Bạn không có quyền xem sổ điểm của lớp học này' });
+    }
+
+    const { computeGradebook } = require('../../services/gradebook.service');
+    const g = await computeGradebook(classroom, studentId);
+
+    await calculateOutcomeAttainments(studentId, classroomId);
+    const results = await StudentOutcomeResult.find({ student: studentId, classroom: classroomId }).populate('outcome').lean();
+    const clos = results.filter((r) => r.outcome && r.outcome.type === 'CLO');
+
+    return res.render('student/classrooms/gradebook', {
+      title: `Sổ điểm - ${classroom.name}`,
+      classroom,
+      g,
+      clos,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   calculateOutcomeAttainments,
   renderStudentOBEReport,
+  renderStudentGradebook,
   renderClassroomOBEManagement,
   renderExamOBEConfig,
   apiSaveQuestionMappings,

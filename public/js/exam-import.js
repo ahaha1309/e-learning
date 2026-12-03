@@ -115,6 +115,8 @@
       for (var i = 1; i <= pdf.numPages; i++) {
         pagePromises.push(
           pdf.getPage(i).then(function (page) {
+            // Lấy nội dung chữ của trang rồi ghép lại, xuống dòng khi tọa độ Y thay đổi
+            return page.getTextContent().then(function (content) {
               var lastY = null;
               var text = '';
               content.items.forEach(function (item) {
@@ -125,6 +127,7 @@
                 lastY = item.transform[5];
               });
               return text;
+            });
           })
         );
       }
@@ -151,7 +154,7 @@
       .replace(/\r\n/g, '\n')
       .replace(/\r/g, '\n')
       .replace(/([^\n])([A-D][.)]\s+)/g, '$1\n$2')
-      .replace(/([^\n])((?:Câu\s+\d+|Question\s+\d+|Q\s*\d+|\d+)[.)]\s+)/gi, '$1\n$2');
+      .replace(/([^\n])((?:Câu\s+\d+|Question\s+\d+|Q\s*\d+|(?<!(?:Câu|Question|Q)\s*)\d+)[.)]\s+)/gi, '$1\n$2');
 
     // Split into lines, trim
     var lines = normalised.split('\n').map(function (l) { return l.trim(); });

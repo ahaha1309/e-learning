@@ -8,6 +8,7 @@ const ExamSubmission = require('../../models/ExamSubmission');
 const AttendanceSession = require('../../models/AttendanceSession');
 const AttendanceRecord = require('../../models/AttendanceRecord');
 const bcrypt = require('bcrypt');
+const { sendBulkNotifications } = require('../../helper/notification.helper');
 
 /**
  * Renders the Admin SIS Integration Panel
@@ -51,9 +52,10 @@ async function importRosterHandler(req, res, next) {
     // Expected format: MSSV,Name,Email
     let importCount = 0;
     let skipCount = 0;
+    const enrolledStudentIds = [];
 
-    const salt = await bcrypt.genSalt(10);
-    const defaultPasswordHash = await bcrypt.hash('123456', salt);
+    // Băm mật khẩu mặc định một lần với cùng hệ số chi phí 12 như User.setPassword()
+    const defaultPasswordHash = await bcrypt.hash('123456', 12);
 
     for (let i = 1; i < lines.length; i++) {
       const parts = lines[i].split(',').map(p => p.trim());
@@ -68,7 +70,7 @@ async function importRosterHandler(req, res, next) {
         user = new User({
           name,
           email,
-          password: defaultPasswordHash,
+          passwordHash: defaultPasswordHash,
           role: 'student',
           status: 'active'
         });
@@ -88,10 +90,21 @@ async function importRosterHandler(req, res, next) {
           status: 'approved'
         });
         await member.save();
+        enrolledStudentIds.push(user._id);
         importCount++;
       } else {
         skipCount++;
       }
+    }
+
+    // Báo cho sinh viên vừa được Admin xếp vào lớp
+    if (enrolledStudentIds.length) {
+      await sendBulkNotifications(
+        enrolledStudentIds,
+        'Bạn đã được thêm vào lớp học',
+        `Phòng đào tạo đã xếp bạn vào lớp "${classroom.name}" (mã ${classroom.code}).`,
+        `/student/classrooms/${classroom.id}`
+      );
     }
 
     req.flash('message', `Đồng bộ thành công! Nhập mới ${importCount} sinh viên, bỏ qua ${skipCount} sinh viên đã tồn tại.`);

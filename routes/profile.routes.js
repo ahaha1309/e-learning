@@ -1,4 +1,5 @@
 const express = require('express');
+const { csrfProtection } = require('../middleware/csrf');
 const { requireAuth } = require('../middleware/rbac');
 const { buildImageUpload } = require('../middleware/imageUpload');
 const {
@@ -16,7 +17,7 @@ router.use(requireAuth);
 router.get('/', renderProfile);
 router.get('/edit', renderEditProfile);
 // Avatar is now an uploaded image file (Cloudinary), not a manual URL.
-router.post('/edit', buildImageUpload(['avatar']), updateProfileRules, updateProfileHandler);
+router.post('/edit', buildImageUpload(['avatar']), csrfProtection, updateProfileRules, updateProfileHandler);
 router.get('/password', renderPasswordForm);
 router.post('/password', changePasswordRules, changePasswordHandler);
 

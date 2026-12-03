@@ -1,6 +1,21 @@
 const chatService = require('../services/chat.service');
 const ChatMessage = require('../models/ChatMessage');
 const { uploadChatFile, resolveChatFileAttachment } = require('../middleware/chatUpload');
+const mongoose = require('mongoose');
+const Classroom = require('../models/Classroom');
+const ClassroomMember = require('../models/ClassroomMember');
+
+// Chỉ thành viên đã được duyệt, giảng viên chủ lớp hoặc Admin mới được đọc/gửi
+// tin nhắn nhóm của lớp. Cùng quy tắc với kênh socket "/chat" trong index.js.
+async function canAccessClassroomChat(user, classroomId) {
+  if (!classroomId || !mongoose.isValidObjectId(classroomId)) return false;
+  if (user.role === 'admin') return true;
+  const [isTeacher, isMember] = await Promise.all([
+    Classroom.exists({ _id: classroomId, teacher: user.id, isArchived: { $ne: true } }),
+    ClassroomMember.exists({ classroom: classroomId, student: user.id, status: 'approved' }),
+  ]);
+  return Boolean(isTeacher || isMember);
+}
 
 async function renderTeamsChatHub(req, res, next) {
   try {
@@ -53,6 +68,9 @@ async function markAsReadApi(req, res, next) {
 async function getClassroomMessagesApi(req, res, next) {
   try {
     const { classroomId } = req.params;
+    if (!(await canAccessClassroomChat(req.user, classroomId))) {
+      return res.status(403).json({ error: 'Bạn không có quyền xem tin nhắn của lớp này' });
+    }
     const messages = await ChatMessage.find({ classroom: classroomId })
       .populate('sender', 'name email role avatarUrl')
       .sort({ createdAt: -1 })
@@ -116,6 +134,9 @@ async function sendMessageApi(req, res, next) {
 
       return res.json({ success: true, message: dm });
     } else {
+      if (!(await canAccessClassroomChat(req.user, targetId))) {
+        return res.status(403).json({ error: 'Bạn không có quyền gửi tin nhắn vào lớp này' });
+      }
       const msg = await ChatMessage.create({
         classroom: targetId,
         sender: req.user.id,

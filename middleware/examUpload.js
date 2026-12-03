@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
+const { withUploadCleanup } = require('../helper/fileCleanup');
 
 const uploadsDir = path.join(__dirname, '..', 'public', 'uploads', 'exams');
 
@@ -48,10 +49,10 @@ function examFileFilter(req, file, callback) {
   return callback(new Error('Tệp đính kèm không hợp lệ. Chỉ chấp nhận các định dạng PDF, Word, Excel, PowerPoint, Ảnh, Text, ZIP, Code.'));
 }
 
-const uploadExamFile = multer({
+const uploadExamFile = withUploadCleanup(multer({
   storage,
   fileFilter: examFileFilter,
   limits: { fileSize: 50 * 1024 * 1024 }, // 50MB max file size
-}).array('attachmentFiles', 5); // Allow up to 5 files per exam
+}).array('attachmentFiles', 5)); // Allow up to 5 files per exam
 
 module.exports = { uploadExamFile };

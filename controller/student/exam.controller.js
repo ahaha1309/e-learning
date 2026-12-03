@@ -4,7 +4,7 @@ const Question = require('../../models/Question');
 const ExamSubmission = require('../../models/ExamSubmission');
 const ClassroomMember = require('../../models/ClassroomMember');
 const { markComplete, CONTENT_TYPES } = require('../../helper/progress');
-const { computeDeadline, evaluateDeadline, canStartAttempt } = require('../../services/examIntegrity.service');
+const { computeDeadline, evaluateDeadline, canStartAttempt, sanitizeDraftAnswers, isExamClosed, capDeadlineByExamEnd } = require('../../services/examIntegrity.service');
 const { checkItemAccess } = require('../../services/completion.service');
 const { resolveSubmissionAttachment } = require('../../middleware/submissionUpload');
 
@@ -18,8 +18,8 @@ const ATTEMPT_STATUSES = ['submitted', 'graded', 'late', 'auto_submitted'];
 async function renderAllStudentExams(req, res, next) {
   try {
     const memberships = await ClassroomMember.find({ student: req.user.id, status: 'approved' })
-      .populate('classroom', 'name code').lean();
-    const valid = memberships.filter(m => m.classroom);
+      .populate('classroom', 'name code isArchived').lean();
+    const valid = memberships.filter(m => m.classroom && !m.classroom.isArchived);
     const classroomIds = valid.map(m => m.classroom._id);
 
     let upcoming = [];
@@ -110,13 +110,15 @@ async function renderStudentExams(req, res, next) {
     const enrichedExams = exams.map(exam => ({
       ...exam,
       id: exam._id,
-      hasTaken: takenExamIds.has(String(exam._id))
+      hasTaken: takenExamIds.has(String(exam._id)),
+      isClosed: isExamClosed(exam),
     }));
 
     return res.render('student/exams/index', {
       title: `${classroom.name} Exams`,
       classroom,
       exams: enrichedExams,
+      closedError: req.query.error === 'closed',
     });
   } catch (error) {
     return next(error);
@@ -152,6 +154,20 @@ async function renderTakeExam(req, res, next) {
     // in_progress rows). Otherwise open a new attempt with the next attemptNumber
     // and a server-computed deadline (Track 8).
     let submission = await ExamSubmission.findOne({ exam: exam.id, student: req.user.id, status: 'in_progress' });
+    // Đề đã quá thời điểm kết thúc (endTime): không mở lượt mới. Lượt đang làm dở mở trước khi
+    // đóng đề vẫn vào được để nộp; hạn nộp của lượt đó đã bị giới hạn tại endTime.
+    if (!submission && isExamClosed(exam)) {
+      return res.redirect(`/student/classrooms/${classroom.id}/exams?error=closed`);
+    }
+    // Đề có mật khẩu truy cập: sinh viên phải nhập đúng mật khẩu trước khi mở lượt mới.
+    if (!submission && exam.password && !hasExamAccess(req, exam.id)) {
+      return res.render('student/exams/password', {
+        title: `Nhập mật khẩu - ${exam.title}`,
+        classroom,
+        exam,
+        errorMessage: null,
+      });
+    }
     if (!submission) {
       submission = new ExamSubmission({
         exam: exam.id,
@@ -160,7 +176,7 @@ async function renderTakeExam(req, res, next) {
         status: 'in_progress',
         startedAt: new Date(),
         attemptNumber: usedAttempts + 1,
-        deadlineAt: computeDeadline(new Date(), exam.duration),
+        deadlineAt: capDeadlineByExamEnd(computeDeadline(new Date(), exam.duration), exam.endTime),
       });
       try {
         await submission.save();
@@ -210,6 +226,40 @@ async function renderTakeExam(req, res, next) {
       questions,
       submission,
     });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * Tự lưu bản nháp đáp án trong lúc làm bài (gọi định kỳ từ trình duyệt).
+ * Chỉ nhận khi lượt thi còn ở trạng thái in_progress và chưa quá hạn
+ * (hạn chót + thời gian ân hạn). Không chấm điểm ở bước này.
+ */
+async function autosaveExamHandler(req, res, next) {
+  try {
+    const membership = await ClassroomMember.findOne({ classroom: req.params.classroomId, student: req.user.id, status: 'approved' });
+    if (!membership) return res.status(404).json({ ok: false, message: 'Classroom not found' });
+    const exam = await Exam.findOne({ _id: req.params.examId, classroom: req.params.classroomId });
+    if (!exam) return res.status(404).json({ ok: false, message: 'Exam not found' });
+
+    const submission = await ExamSubmission.findOne({
+      _id: req.body.submissionId,
+      exam: exam.id,
+      student: req.user.id,
+      status: 'in_progress',
+    });
+    if (!submission) return res.status(409).json({ ok: false, message: 'Attempt is no longer active' });
+
+    if (evaluateDeadline(submission.deadlineAt, new Date()).isLate) {
+      return res.status(409).json({ ok: false, message: 'Deadline passed' });
+    }
+
+    submission.draftAnswers = sanitizeDraftAnswers(req.body.answers);
+    submission.markModified('draftAnswers');
+    submission.draftSavedAt = new Date();
+    await submission.save();
+    return res.json({ ok: true, savedAt: submission.draftSavedAt });
   } catch (error) {
     return next(error);
   }
@@ -337,10 +387,53 @@ async function renderExamResult(req, res, next) {
   }
 }
 
+// Danh sách đề thi sinh viên đã nhập đúng mật khẩu, lưu trong phiên làm việc.
+function hasExamAccess(req, examId) {
+  const list = (req.session && req.session.examAccess) || [];
+  return list.includes(String(examId));
+}
+
+function passwordsMatch(input, expected) {
+  const a = Buffer.from(String(input || ''));
+  const b = Buffer.from(String(expected || ''));
+  return a.length === b.length && require('crypto').timingSafeEqual(a, b);
+}
+
+/**
+ * Kiểm tra mật khẩu truy cập đề thi. Đúng thì ghi nhận vào phiên và chuyển tới trang làm bài.
+ */
+async function verifyExamPasswordHandler(req, res, next) {
+  try {
+    const membership = await ClassroomMember.findOne({ classroom: req.params.classroomId, student: req.user.id, status: 'approved' }).populate('classroom');
+    if (!membership || !membership.classroom) return res.status(404).render('errors/404', { title: 'Classroom not found', path: req.originalUrl });
+    const classroom = membership.classroom;
+    const exam = await Exam.findOne({ _id: req.params.examId, classroom: classroom.id, isPublished: true });
+    if (!exam) return res.status(404).render('errors/404', { title: 'Exam not found', path: req.originalUrl });
+
+    if (!exam.password || passwordsMatch(req.body.examPassword, exam.password)) {
+      const list = (req.session.examAccess || []).filter((id) => id !== String(exam.id));
+      list.push(String(exam.id));
+      req.session.examAccess = list.slice(-50);
+      return res.redirect(`/student/classrooms/${classroom.id}/exams/${exam.id}/take`);
+    }
+    return res.status(422).render('student/exams/password', {
+      title: `Nhập mật khẩu - ${exam.title}`,
+      classroom,
+      exam,
+      errorMessage: 'Mật khẩu đề thi không đúng.',
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+
 module.exports = {
   renderAllStudentExams,
   renderStudentExams,
   renderTakeExam,
+  autosaveExamHandler,
   submitExamHandler,
-  renderExamResult
+  renderExamResult,
+  verifyExamPasswordHandler,
 };

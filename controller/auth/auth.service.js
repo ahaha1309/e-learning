@@ -43,20 +43,20 @@ async function authenticateUser(email, password) {
   const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash +refreshTokenHash');
 
   if (!user || user.provider !== 'local') {
-    const error = new Error('Invalid email or password.');
+    const error = new Error('Email hoặc mật khẩu không chính xác.');
     error.statusCode = 401;
     throw error;
   }
 
   const passwordMatches = await user.comparePassword(password);
   if (!passwordMatches) {
-    const error = new Error('Invalid email or password.');
+    const error = new Error('Email hoặc mật khẩu không chính xác.');
     error.statusCode = 401;
     throw error;
   }
 
   if (user.status === 'rejected') {
-    const error = new Error('This account has been rejected by an administrator.');
+    const error = new Error('Tài khoản của bạn đã bị quản trị viên từ chối.');
     error.statusCode = 403;
     throw error;
   }

@@ -9,7 +9,8 @@ block content
         p.text-muted-foreground.max-w-prose.mt-2 Tổ chức bài giảng theo chương, giữ thứ tự rõ ràng và chỉ xuất bản những gì học sinh nên thấy.
       aside.card.p-5
         p.text-sm.text-muted-foreground Bài giảng đã xuất bản
-        strong.text-3xl.font-mono= lectures.length
+        strong.text-3xl.font-mono= lectures.filter(function(l){ return l.isPublished; }).length
+        p.text-sm.text-muted-foreground.mt-1 / #{lectures.length} tổng số bài giảng
         p.text-sm.text-muted-foreground.mt-3 Được nhóm theo chương và sắp xếp theo thứ tự.
 
     if feedback
@@ -28,13 +29,17 @@ block content
               div
                 p.text-xs.text-muted-foreground.uppercase.tracking-wider.mb-1= lecture.chapterTitle
                 h2.text-lg.font-bold= lecture.title
-              span.badge-muted.badge-sm.self-start= lecture.resourceType
+              .flex.items-center.gap-2.self-start
+                if !lecture.isPublished
+                  span.badge-warning.badge-sm Bản nháp (Ẩn)
+                span.badge-muted.badge-sm= lecture.resourceType
             p.text-sm.text-muted-foreground.mt-1= lecture.summary || 'Chưa có tóm tắt.'
             .flex.gap-4.flex-wrap.text-sm.text-muted-foreground.mt-3
               span Thứ tự #{lecture.orderIndex}
               span Đã xuất bản #{lecture.isPublished ? 'Có' : 'Không'}
             .mt-3
               a.pill(href='/teacher/classrooms/' + classroom.id + '/lectures/' + lecture.id) Mở bài giảng
+              a.pill(href='/teacher/classrooms/' + classroom.id + '/lectures/' + lecture.id + '/edit') Chỉnh sửa
     else
       .empty-state
         .w-16.h-16.rounded-xl.bg-muted.flex.items-center.justify-center.mb-4

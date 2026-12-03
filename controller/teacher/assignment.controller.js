@@ -159,7 +159,7 @@ async function createAssignmentHandler(req, res, next) {
       instructions: req.body.instructions || '',
       totalPoints: Number(req.body.totalPoints || 10),
       dueDate: new Date(req.body.dueDate),
-      isPublished: req.body.isPublished !== 'false',
+      isPublished: req.body.isPublished === 'true',
       allowLateSubmission: req.body.allowLateSubmission === 'true',
       type: req.body.type === 'quiz' ? 'quiz' : 'upload',
       attachments,
@@ -295,7 +295,7 @@ async function updateAssignmentHandler(req, res, next) {
     assignment.instructions = req.body.instructions || '';
     assignment.totalPoints = Number(req.body.totalPoints || 10);
     assignment.dueDate = new Date(req.body.dueDate);
-    assignment.isPublished = req.body.isPublished !== 'false';
+    assignment.isPublished = req.body.isPublished === 'true';
     assignment.allowLateSubmission = req.body.allowLateSubmission === 'true';
     if (req.body.type) assignment.type = req.body.type === 'quiz' ? 'quiz' : 'upload';
 
@@ -322,6 +322,33 @@ async function updateAssignmentHandler(req, res, next) {
     }
 
     await assignment.save();
+
+    // ── Re-grade quiz submissions when totalPoints changed ──
+    // Only quiz submissions are auto-graded using pointPerQuestion = totalPoints / questionCount.
+    // When totalPoints changes we recompute each answer's pointsAchieved proportionally
+    // and update Submission.score. Upload submissions and manually-graded ones are untouched.
+    if (assignment.type === 'quiz') {
+      const newTotal = assignment.totalPoints;
+      const questionCount = await Question.countDocuments({ assignment: assignment.id });
+      if (questionCount > 0) {
+        const newPointPerQuestion = newTotal / questionCount;
+        const quizSubs = await Submission.find({
+          assignment: assignment.id,
+          status: 'graded',
+          'answers.0': { $exists: true }, // has at least one answer row
+        });
+        for (const sub of quizSubs) {
+          let newScore = 0;
+          sub.answers.forEach((ans) => {
+            ans.pointsAchieved = ans.isCorrect ? newPointPerQuestion : 0;
+            newScore += ans.pointsAchieved;
+          });
+          sub.score = Math.round(newScore * 100) / 100; // round to 2 dp
+          sub.markModified('answers');
+          await sub.save();
+        }
+      }
+    }
 
     return res.redirect(`/teacher/classrooms/${classroom.id}/assignments?feedback=${encodeURIComponent('Đã cập nhật thông tin và gia hạn thời gian bài tập thành công.')}`);
   } catch (error) {

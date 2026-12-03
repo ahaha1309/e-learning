@@ -50,6 +50,16 @@ const examSubmissionSchema = new Schema(
         },
       },
     ],
+    // Bản nháp đáp án được tự lưu trong lúc làm bài (khóa: "q_<questionId>").
+    // Dùng để khôi phục bài làm khi mất kết nối hoặc tải lại trang.
+    draftAnswers: {
+      type: Schema.Types.Mixed,
+      default: () => ({}),
+    },
+    draftSavedAt: {
+      type: Date,
+      default: null,
+    },
     attachment: {
       name: String,
       url: String,

@@ -174,7 +174,29 @@ async function deleteUser(req, res, next) {
   }
 }
 
+/*
+ * Kích hoạt / khóa tài khoản bằng một thao tác từ danh sách người dùng.
+ * Tài khoản đang hoạt động -> chuyển sang "rejected" (bị khóa, không đăng nhập được);
+ * tài khoản đang chờ duyệt hoặc bị khóa -> chuyển sang "active".
+ * Admin không tự khóa tài khoản của chính mình.
+ */
+async function toggleUserStatus(req, res, next) {
+  try {
+    if (req.params.userId === req.user.id) {
+      return res.status(400).send('Bạn không thể tự khóa tài khoản quản trị của chính mình.');
+    }
+    const user = await User.findById(req.params.userId);
+    if (!user) return res.status(404).send('Không tìm thấy người dùng.');
+    user.status = user.status === 'active' ? 'rejected' : 'active';
+    await user.save();
+    const back = req.get('Referer') && req.get('Referer').includes('/admin/users') ? req.get('Referer') : '/admin/users';
+    return res.redirect(back);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   listUsers, renderNewUser, createUser,
-  renderEditUser, updateUser, deleteUser
+  renderEditUser, updateUser, deleteUser, toggleUserStatus
 };

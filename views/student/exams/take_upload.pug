@@ -102,6 +102,7 @@ block content
             datetime='',
             data-duration=exam.duration,
             data-started=submission.startedAt.toISOString(),
+            data-deadline=(submission.deadlineAt ? submission.deadlineAt.toISOString() : ''),
             aria-label='Thời gian còn lại'
           ) --:--
       else
@@ -165,7 +166,8 @@ block content
       if (timerEl) {
         var durationMins = parseInt(timerEl.dataset.duration, 10);
         var startedAt    = new Date(timerEl.dataset.started).getTime();
-        var endTime      = startedAt + durationMins * 60 * 1000;
+        var deadline     = timerEl.dataset.deadline ? new Date(timerEl.dataset.deadline).getTime() : NaN;
+        var endTime      = isNaN(deadline) ? startedAt + durationMins * 60 * 1000 : deadline;
 
         var interval = setInterval(function () {
           var now      = Date.now();

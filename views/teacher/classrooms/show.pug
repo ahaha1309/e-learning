@@ -123,6 +123,7 @@ block content
         a.pb-5.text-sm.font-bold.text-muted-foreground.transition-colors(class='hover_text-foreground', href='/teacher/classrooms/' + classroom.id + '/gradebook') Sổ điểm
         a.pb-5.text-sm.font-bold.text-muted-foreground.transition-colors(class='hover_text-foreground', href='/teacher/classrooms/' + classroom.id + '/attendance') Điểm danh
         a.pb-5.text-sm.font-bold.text-muted-foreground.transition-colors(class='hover_text-foreground', href='/teacher/classrooms/' + classroom.id + '/discussions') Thảo luận
+        a.pb-5.text-sm.font-bold.text-muted-foreground.transition-colors(class='hover_text-foreground', href='/teacher/classrooms/' + classroom.id + '/chat') Chat nhóm lớp
         a.pb-5.text-sm.font-bold.text-muted-foreground.transition-colors(class='hover_text-foreground', href='/teacher/classrooms/' + classroom.id + '/analytics') Phân tích
         a.pb-5.text-sm.font-bold.text-muted-foreground.transition-colors(class='hover_text-foreground', href='/teacher/classrooms/' + classroom.id + '/obe-manage') Chuẩn OBE
         a.pb-5.text-sm.font-bold.text-muted-foreground.transition-colors(class='hover_text-foreground', href='/teacher/classrooms/' + classroom.id + '/edit') Cài đặt
@@ -145,7 +146,7 @@ block content
                   th.px-8.py-5.font-bold Tên học sinh
                   th.px-8.py-5.font-bold Email
                   th.px-8.py-5.font-bold Trạng thái
-                  th.px-8.py-5.font-bold.text-center Hành động
+                  th.px-8.py-5.font-bold.col-actions Thao tác
               tbody(class='divide-y divide-border/60')
                 each member in members
                   tr.transition-colors(class='hover_bg-muted/10')
@@ -162,9 +163,9 @@ block content
                         span.badge-success.shadow-sm.px-3.py-1 Hoạt động
                       else
                         span.badge-muted.shadow-sm.px-3.py-1= member.status
-                    td.px-8.py-6
+                    td.px-8.py-6.col-actions
                       if member.status === 'pending'
-                        .flex.items-center.justify-end.gap-3
+                        .actions-cell
                           form(method='POST', action='/teacher/classrooms/' + classroom.id + '/members/' + member.id + '/approve')
                             input(type='hidden', name='_csrf', value=csrfToken)
                             button.btn-primary.h-10.px-5.rounded-xl.text-sm.font-bold.shadow-diffused(type='submit') Phê duyệt
@@ -172,7 +173,7 @@ block content
                             input(type='hidden', name='_csrf', value=csrfToken)
                             button.btn-outline.h-10.px-5.rounded-xl.text-sm.font-bold.text-destructive(class='border-destructive/30 hover_bg-destructive/10', type='submit') Từ chối
                       else
-                        .flex.items-center.justify-end.gap-2
+                        .actions-cell
                           a.w-10.h-10.rounded-full.flex.items-center.justify-center.text-muted-foreground.transition-colors(class='hover_text-info hover_bg-info/10', href='/teacher/classrooms/' + classroom.id + '/analytics', title='Xem Tiến độ')
                             i.ph-bold.ph-chart-bar.text-sm
                           form(method='POST', action='/teacher/classrooms/' + classroom.id + '/members/' + member.id + '/remove', onsubmit="return confirm('Xóa học sinh này khỏi lớp học?');")

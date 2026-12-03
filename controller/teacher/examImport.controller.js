@@ -2,6 +2,7 @@
 
 const Classroom = require('../../models/Classroom');
 const Exam = require('../../models/Exam');
+const ExamSubmission = require('../../models/ExamSubmission');
 const { bulkImportQuestions } = require('../../services/questionImport.service');
 
 async function renderImportPage(req, res, next) {
@@ -14,6 +15,12 @@ async function renderImportPage(req, res, next) {
     const exam = await Exam.findOne({ _id: req.params.examId, classroom: classroom.id, teacher: req.user.id });
     if (!exam) {
       return res.status(404).render('errors/404', { title: 'Exam not found', path: req.originalUrl });
+    }
+
+    // Đã có bài nộp thì khóa bộ câu hỏi (giống addQuestionHandler)
+    const submissionCount = await ExamSubmission.countDocuments({ exam: exam.id });
+    if (submissionCount > 0) {
+      return res.redirect(`/teacher/classrooms/${classroom.id}/exams/${exam.id}/questions?error=${encodeURIComponent('Không thể nhập câu hỏi vì đã có sinh viên nộp bài.')}`);
     }
 
     return res.render('teacher/exams/import', {
@@ -36,6 +43,11 @@ async function bulkImportQuestionsHandler(req, res, next) {
     const exam = await Exam.findOne({ _id: req.params.examId, classroom: classroom.id, teacher: req.user.id });
     if (!exam) {
       return res.status(404).json({ success: false, message: 'Exam not found' });
+    }
+
+    const submissionCount = await ExamSubmission.countDocuments({ exam: exam.id });
+    if (submissionCount > 0) {
+      return res.status(409).json({ success: false, message: 'Không thể nhập câu hỏi vì đã có sinh viên nộp bài.' });
     }
 
     const { questions } = req.body;

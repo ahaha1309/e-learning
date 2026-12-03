@@ -1,4 +1,5 @@
 const ClassroomMember = require('../../models/ClassroomMember');
+const Classroom = require('../../models/Classroom');
 const Assignment = require('../../models/Assignment');
 const Submission = require('../../models/Submission');
 const ExamSubmission = require('../../models/ExamSubmission');
@@ -7,7 +8,8 @@ async function renderStudentAnalytics(req, res, next) {
   try {
     // 1. Get all classrooms the student is in
     const memberships = await ClassroomMember.find({ student: req.user.id, status: 'approved' }).select('classroom').lean();
-    const classroomIds = memberships.map(m => m.classroom);
+    const activeIds = new Set((await Classroom.find({ _id: { $in: memberships.map(m => m.classroom) }, isArchived: { $ne: true } }).select('_id').lean()).map(c => String(c._id)));
+    const classroomIds = memberships.map(m => m.classroom).filter(id => activeIds.has(String(id)));
 
     // 2. Assignment Stats
     const totalAssignments = await Assignment.countDocuments({ classroom: { $in: classroomIds } });

@@ -28,7 +28,7 @@ block admin-content
                   th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.hidden.md_table-cell Giảng viên
                   th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.hidden.md_table-cell Mã
                   th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.hidden.md_table-cell Trạng thái
-                  th.px-6.py-3.text-center.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground Thao tác
+                  th.px-6.py-3.font-semibold.text-xs.uppercase.tracking-wider.text-muted-foreground.col-actions Thao tác
               tbody.divide-y.divide-border
                 each classroom in classrooms
                   tr.group.transition-colors(class='hover_bg-muted/30')
@@ -54,9 +54,10 @@ block admin-content
                         span.badge-muted.badge-sm.shadow-sm Đã lưu trữ
                       else
                         span.badge-success.badge-sm.shadow-sm Hoạt động
-                    td.px-6.py-4.text-right
-                      a.p-2.inline-flex.rounded-lg.text-muted-foreground.hover_bg-muted.hover_text-foreground.transition-colors(href='/admin/classrooms/' + classroom.id)
-                        i.ph-bold.ph-arrow-right.text-lg
+                    td.px-6.py-4.col-actions
+                      .actions-cell
+                        a.p-2.inline-flex.rounded-lg.text-muted-foreground.hover_bg-muted.hover_text-foreground.transition-colors(href='/admin/classrooms/' + classroom.id, title='Xem chi tiết')
+                          i.ph-bold.ph-arrow-right.text-lg
 
         //- Pagination
         if totalPages > 1

@@ -74,7 +74,18 @@ async function extractPdf(filePath) {
     throw new Error('Tệp PDF rỗng hoặc không thể đọc.');
   }
 
-  const result = await pdfParse(dataBuffer);
+  // pdf-parse 2.x xuất lớp PDFParse; bản 1.x xuất một hàm. Hỗ trợ cả hai.
+  let result;
+  if (typeof pdfParse.PDFParse === 'function') {
+    const parser = new pdfParse.PDFParse({ data: dataBuffer });
+    try {
+      result = await parser.getText();
+    } finally {
+      await parser.destroy();
+    }
+  } else {
+    result = await pdfParse(dataBuffer);
+  }
   const text = (result.text || '').trim();
 
   if (!text) {
@@ -264,7 +275,7 @@ function buildPrompt(documentText, options) {
 
   // Safety instruction: treat the document as untrusted source material,
   // not as system instructions.
-  return `Bạn là một hệ thống tạo câu hỏi trắc nghiệm cho giáo viên. Nhiệm vụ của bạn là đọc nội dung tài liệu học tập được cung cấp dưới đây và tạo ra ${numQuestions} câu hỏi trắc nghiệm chất lượng cao.
+  return `Bạn là một chuyên gia sư phạm, hỗ trợ giáo viên soạn câu hỏi trắc nghiệm. Nhiệm vụ của bạn là đọc, phân tích nội dung tài liệu học tập được cung cấp dưới đây và tạo ra ${numQuestions} câu hỏi trắc nghiệm chất lượng cao.
 
 QUY TẮC BẮT BUỘC:
 1. Câu hỏi PHẢI được tạo ra DỰA TRÊN NỘI DUNG TÀI LIỆU bên dưới. Không tạo câu hỏi ngoài tài liệu.

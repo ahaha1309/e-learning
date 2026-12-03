@@ -1,6 +1,7 @@
 const express = require('express');
 const { renderStudentDashboard, askGlobalAiAssistantHandler } = require('../controller/student/dashboard.controller');
 const { requireAuth, requireRole } = require('../middleware/rbac');
+const { blockArchivedClassroom } = require('../middleware/classroomAccess');
 
 const classroomRoutes = require('./student.classroom.routes');
 const examRoutes = require('./student.exam.routes');
@@ -31,9 +32,12 @@ router.get('/lectures', renderAllStudentLectures);
 router.get('/discussions', renderAllStudentDiscussions);
 router.get('/calendar', renderStudentCalendar);
 
+// Mọi trang con của một lớp đều bị chặn nếu lớp đã lưu trữ
+router.use('/classrooms/:classroomId', blockArchivedClassroom);
 router.use('/classrooms', classroomRoutes);
 router.use('/classrooms/:classroomId/lectures', lectureRoutes);
 router.use('/classrooms/:classroomId/assignments', assignmentRoutes);
+router.use('/classrooms/:classroomId/assignments/:assignmentId/submission', submissionRoutes);
 router.use('/classrooms/:classroomId/assignments/:assignmentId/submissions', submissionRoutes);
 router.use('/classrooms/:classroomId/exams', examRoutes);
 router.use('/classrooms/:classroomId/attendance', attendanceRoutes);
